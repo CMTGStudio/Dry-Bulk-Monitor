@@ -1,5 +1,7 @@
 """Weekly iron ore export indicators from IMF PortWatch."""
 
+import json
+
 import pandas as pd
 import plotly.graph_objects as go
 import requests
@@ -111,7 +113,7 @@ def show_group(group: str, average: pd.Series) -> None:
     latest = average.iloc[-1]
     earlier = average.shift(52)
     metrics = st.columns(3)
-    metrics[0].metric("4-week avg (Mt/week)", f"{latest:.2f}")
+    metrics[0].metric("4-week avg per week", f"{latest:.1f} Mt")
     metrics[1].metric("Vs a year earlier", percent_change(latest, earlier.iloc[-1]))
     metrics[2].metric("Vs previous week", percent_change(latest, average.iloc[-2]))
 
@@ -145,6 +147,127 @@ def show_group(group: str, average: pd.Series) -> None:
         st.caption("Year-earlier comparisons are shown only where history is available.")
 
 
+@st.cache_data(ttl=43200, show_spinner=False)
+def download_china_imports() -> pd.DataFrame:
+    """Ask PortWatch for daily country totals, rather than individual ports."""
+    rows, offset = [], 0
+    statistics = [{
+        "statisticType": "sum",
+        "onStatisticField": "import_dry_bulk",
+        "outStatisticFieldName": "imports",
+    }]
+    with requests.Session() as session:
+        retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
+        session.mount("https://", HTTPAdapter(max_retries=retry))
+        while True:
+            response = session.get(
+                URL,
+                params={
+                    "where": "ISO3='CHN' AND year >= 2025",
+                    "outStatistics": json.dumps(statistics),
+                    "groupByFieldsForStatistics": "date",
+                    "orderByFields": "date",
+                    "resultOffset": offset,
+                    "resultRecordCount": 1000,
+                    "f": "json",
+                },
+                timeout=(10, 60),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if "error" in payload:
+                raise ValueError(f"PortWatch returned an error: {payload['error']}")
+            if "features" not in payload:
+                raise ValueError("PortWatch did not return the expected China totals.")
+            batch = [feature["attributes"] for feature in payload["features"]]
+            rows.extend(batch)
+            if len(batch) < 1000 and not payload.get("exceededTransferLimit"):
+                break
+            if not batch:
+                raise ValueError("PortWatch pagination stopped before all totals arrived.")
+            offset += len(batch)
+    if not rows:
+        raise ValueError("PortWatch returned no China import data.")
+    return pd.DataFrame(rows)
+
+
+def china_weekly_averages(daily: pd.DataFrame) -> pd.Series:
+    """Apply the same complete-week and four-week averaging method to imports."""
+    data = daily.copy()
+    data["date"] = pd.to_datetime(data["date"], errors="raise").dt.normalize()
+    data["imports"] = pd.to_numeric(data["imports"], errors="raise")
+    if data.empty or data["date"].isna().any():
+        raise ValueError("No valid dates were returned for China imports.")
+    if data["date"].duplicated().any():
+        raise ValueError("PortWatch returned duplicate daily China totals.")
+    last_day = data["date"].max()
+    last_sunday = last_day - pd.Timedelta(days=(last_day.weekday() + 1) % 7)
+    data = data[data["date"] <= last_sunday]
+    weekly = data.set_index("date")["imports"].resample("W-SUN").agg(["sum", "count"])
+    weekly.loc[weekly["count"] != 7, "sum"] = float("nan")
+    average = (weekly["sum"] / 1_000_000).rolling(4, min_periods=4).mean()
+    valid = average.dropna()
+    if valid.empty:
+        raise ValueError("Four consecutive complete weeks of China data are needed.")
+    return average.loc[:valid.index[-1]]
+
+
+def show_china_imports() -> None:
+    st.header("China dry bulk imports")
+    try:
+        with st.spinner("Loading daily China import totals from IMF PortWatch…"):
+            average = china_weekly_averages(download_china_imports())
+    except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+        st.error(f"Unable to load China import data. {error}")
+        if st.button("Retry China imports"):
+            download_china_imports.clear()
+            st.rerun()
+        return
+
+    st.caption(
+        f"Data to {average.index[-1]:%d %B %Y} · Four-week rolling averages · "
+        "Monday-to-Sunday weeks · Last 26 weeks"
+    )
+    latest = average.iloc[-1]
+    earlier = average.shift(52)
+    metrics = st.columns(3)
+    metrics[0].metric("4-week avg per week", f"{latest:.1f} Mt")
+    metrics[1].metric("Vs a year earlier", percent_change(latest, earlier.iloc[-1]))
+    metrics[2].metric("Vs previous week", percent_change(latest, average.iloc[-2]))
+
+    recent = average.tail(26)
+    prior = earlier.reindex(recent.index)
+    figure = go.Figure()
+    figure.add_trace(go.Scatter(
+        x=recent.index, y=recent, name="This year", mode="lines",
+        line={"color": "#1F74AD", "width": 3},
+        hovertemplate="%{x|%d %b %Y}<br>%{y:.2f} Mt/week<extra>This year</extra>",
+    ))
+    figure.add_trace(go.Scatter(
+        x=prior.index, y=prior, name="A year earlier", mode="lines",
+        line={"color": "#979797", "width": 2, "dash": "dash"},
+        customdata=(prior.index - pd.Timedelta(weeks=52)).strftime("%d %b %Y"),
+        hovertemplate="%{customdata}<br>%{y:.2f} Mt/week<extra>A year earlier</extra>",
+    ))
+    figure.update_layout(
+        template="plotly_white", height=360,
+        margin={"l": 0, "r": 12, "t": 15, "b": 0},
+        legend={"orientation": "h", "y": 1.13, "x": 0},
+        yaxis_title="Million tonnes per week",
+        xaxis={"title": None, "type": "date", "tickformat": "%d %b"},
+        hovermode="x unified",
+    )
+    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
+    st.caption(
+        "All dry bulk cargoes (iron ore, coal, grain, bauxite and more) arriving at "
+        "Chinese ports. PortWatch overstates recent falls: in October 2026 it shows "
+        "imports down about 9% on a year earlier, while China customs data shows iron "
+        "ore down 5.1% and coal down 5.5%. Read it for direction, not exact size."
+    )
+    if prior.isna().any():
+        st.caption("Year-earlier comparisons are shown only where history is available.")
+
+
 def main() -> None:
     st.set_page_config(page_title="Dry Bulk Monitor", layout="wide")
     st.title("Dry Bulk Monitor")
@@ -173,6 +296,8 @@ def main() -> None:
         f"Daily data available through {last_day:%d %B %Y}. "
         "Incomplete weeks are excluded. Downloads are cached for 12 hours."
     )
+    st.divider()
+    show_china_imports()
     st.divider()
     st.caption(FOOTER)
 
