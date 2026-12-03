@@ -1,10 +1,12 @@
 # Dry Bulk Monitor
 
-A Python project starter. Monitoring features and data sources have not been specified.
+A Python Streamlit dashboard of weekly dry bulk exports from Pilbara and Brazil using IMF PortWatch.
 
 ## Run & Operate
 
-- `python3 main.py` — run Dry Bulk Monitor
+- Run button — starts the Streamlit dashboard in Preview.
+- `python3 -m streamlit run app.py --server.port 5000` — run the web app manually.
+- `python3 main.py` — run the original console report.
 - Python metadata and dependencies are defined in `pyproject.toml`.
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages

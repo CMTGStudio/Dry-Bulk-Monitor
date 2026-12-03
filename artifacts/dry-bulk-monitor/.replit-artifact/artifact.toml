@@ -1,0 +1,22 @@
+kind = "web"
+previewPath = "/"
+title = "Dry Bulk Monitor"
+description = "A Python Streamlit dashboard comparing four-week average dry bulk exports from Pilbara and Brazil using public IMF PortWatch data."
+version = "1.0.0"
+id = "artifacts/dry-bulk-monitor"
+router = "path"
+
+[[services]]
+name = "web"
+paths = ["/", "/_stcore"]
+localPort = 18627
+
+[services.development]
+run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT"
+
+[services.production]
+run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT"
+
+[services.env]
+PORT = "18627"
+BASE_PATH = "/"
