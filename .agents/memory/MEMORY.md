@@ -1,0 +1,1 @@
+- [Streamlit Preview startup](streamlit-preview.md) — a cold Preview can capture a blank page before the live-data session finishes; distinguish loading from a broken app.
