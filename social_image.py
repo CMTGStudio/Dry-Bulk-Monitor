@@ -28,10 +28,12 @@ def render_og(average, destination):
     fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor=brand["paper"])
     try:
         logo = fig.add_axes((.048, .855, .055, .09))
-        logo.imshow(mpimg.imread(ui.FAVICON))
+        logo.imshow(mpimg.imread(ui.ICON_PNG), interpolation="nearest")
         logo.axis("off")
         fig.text(.117, .89, brand["name"].upper(), fontproperties=font,
                  fontsize=24, weight="bold", color=brand["ink"])
+        fig.text(.117, .85, brand["tagline"], fontproperties=font,
+                 fontsize=12, color=brand["muted"])
         fig.add_artist(Line2D((.05, .95), (.83, .83), transform=fig.transFigure,
                               color=brand["ink"], linewidth=2.5))
         fig.text(.055, .765, "PILBARA IRON ORE EXPORTS", fontproperties=font,

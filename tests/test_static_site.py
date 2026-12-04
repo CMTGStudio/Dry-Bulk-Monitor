@@ -74,6 +74,11 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(meta["og:image:width"], "1200")
         self.assertEqual(meta["og:image:height"], "630")
         self.assertEqual(meta["twitter:card"], "summary_large_image")
+        self.assertEqual(
+            meta["og:description"],
+            "Dry bulk shipping, on the record. Weekly port and route data on the dry bulk market.",
+        )
+        self.assertEqual(meta["twitter:description"], meta["og:description"])
 
     def test_new_brand_and_all_four_favicon_sizes_are_in_the_page(self):
         self.assertIn("<title>Dry Cargo Ledger</title>", self.html)
@@ -107,6 +112,9 @@ class StaticSiteTests(unittest.TestCase):
             output = Path(temporary)
             (output / "dbm-favicon.png").write_bytes(b"old icon")
             (output / "dbm-favicon-dbm-32.png").write_bytes(b"old icon")
+            (output / "dcl-favicon.png").write_bytes(b"unused icon")
+            (output / "dcl-icon-old.svg").write_text("<svg/>")
+            (output / "favicon.ico").write_bytes(b"unused icon")
             (output / "keep.txt").write_text("Keep unrelated files.")
             with patch("build_site.load_measures", return_value=self.measures), patch(
                 "build_site.render_og",
@@ -114,9 +122,24 @@ class StaticSiteTests(unittest.TestCase):
             ):
                 build(output)
             self.assertFalse(list(output.glob("dbm-favicon*")))
+            for obsolete in ["dcl-favicon.png", "dcl-icon-old.svg", "favicon.ico"]:
+                self.assertFalse((output / obsolete).exists())
             self.assertEqual((output / "keep.txt").read_text(), "Keep unrelated files.")
             for favicon in FAVICONS:
                 self.assertEqual((output / favicon.name).read_bytes(), favicon.read_bytes())
+
+    def test_final_brand_artwork_exists_and_tagline_comes_from_brand_settings(self):
+        for asset in [ui.FAVICON, ui.ICON, ui.ICON_PNG, *FAVICONS]:
+            self.assertTrue(asset.is_file(), str(asset))
+        self.assertIn('class="dbm-tagline">' + ui.BRAND["tagline"], self.html)
+        self.assertIn(ui.ICON.read_text().split('<g ', 1)[1], self.html)
+        with patch.dict(ui.BRAND, {"tagline": "A replacement brand tagline."}):
+            html = render_page(self.measures, self.snapshot, self.updated)
+        self.assertIn('class="dbm-tagline">A replacement brand tagline.', html)
+        self.assertIn(
+            'content="A replacement brand tagline. Weekly port and route data on the dry bulk market."',
+            html,
+        )
 
     def test_both_author_links_open_in_new_tabs_and_footer_is_utc(self):
         links = [

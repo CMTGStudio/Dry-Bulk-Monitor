@@ -16,7 +16,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 BRAND = {
     "name": "Dry Cargo Ledger",
-    "tagline": "The steel chain, measured weekly",
+    "tagline": "Dry bulk shipping, on the record.",
     "standfirst": (
         "Weekly port and route data on the dry bulk market, following the "
         "steel chain from mine to mill to the sea lanes in between."
@@ -45,28 +45,17 @@ _FONTS_URL = (
 
 
 def _mark_svg(size=34):
-    """The DCL icon: a gearless Capesize bulk carrier in side profile. Bow left,
-    five hatch covers, accommodation block and funnel aft, red-oxide paint
-    below the waterline. size is the drawn height in px; the ship is about 2.6x as wide."""
-    b = BRAND
-    ink, ore, cut = b["ink"], b["ore"], b["paper"]
-    hull = "M3 18 H96 V26 L92 36 H11 Z"
-    hatches = "".join(f'<rect x="{14.5 + i * 12.6:g}" y="16.2" width="11.6" height="1.8" fill="{ink}"/>' for i in range(5))
-    return (
-        f'<svg height="{size}" width="{round(size * 95 / 37)}" viewBox="2 0 95 37" aria-hidden="true">'
-        f'<defs><clipPath id="dbm-hull"><path d="{hull}"/></clipPath></defs>'
-        f'<path d="M86.5 5 V0.8 H91 L90.2 5 Z" fill="{ink}"/>'
-        f'<rect x="80" y="5" width="10" height="13" fill="{ink}"/>'
-        f'<rect x="77.5" y="5" width="15" height="2.4" fill="{ink}"/>'
-        f'<rect x="81.5" y="8.6" width="7" height="1.3" fill="{cut}"/>'
-        f'{hatches}<rect x="3" y="16.2" width="9" height="1.8" fill="{ink}"/>'
-        f'<path d="{hull}" fill="{ink}"/>'
-        f'<rect x="0" y="28.5" width="100" height="20" fill="{ore}" clip-path="url(#dbm-hull)"/>'
-        f'<rect x="0" y="27.2" width="100" height="1.3" fill="{cut}" clip-path="url(#dbm-hull)"/></svg>'
+    """Embed the final supplied ship artwork, with height given in pixels."""
+    return ICON.read_text(encoding="utf-8").replace(
+        "<svg ",
+        f'<svg height="{size}" width="{round(size * 2.5)}" aria-hidden="true" ',
+        1,
     )
 
 
 FAVICON = Path(__file__).parent / "assets" / "brand" / "dcl-favicon.png"
+ICON = FAVICON.parent / "logos" / "dcl-icon.svg"
+ICON_PNG = FAVICON.parent / "logos" / "png" / "dcl-icon-64.png"
 
 
 def page_config():
@@ -126,6 +115,8 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .dbm-lock {{ display:flex; align-items:center; gap:16px; }}
 .dbm-word {{ font-family:var(--display); font-weight:700; font-size:24px; letter-spacing:.04em;
   text-transform:uppercase; color:var(--ink); line-height:1; }}
+.dbm-tagline {{ font-family:var(--text); font-size:12px; line-height:1.4;
+  font-weight:400; color:var(--muted); margin-top:7px; }}
 .dbm-issue {{ font-family:var(--display); font-weight:600; font-size:12px; letter-spacing:.1em;
   text-transform:uppercase; color:var(--ink-2); }}
 .dbm-issue b {{ color:var(--ore); font-weight:700; }}
@@ -244,7 +235,7 @@ def masthead_html(data_to, chain=None, routes_to=None):
         ) + "</nav>"
     return f"""
 <div class="dbm-top">
-<div class="dbm-lock">{_mark_svg(30)}<span class="dbm-word">{b['name']}</span></div>
+<div class="dbm-lock">{_mark_svg(30)}<div><span class="dbm-word">{b['name']}</span><div class="dbm-tagline">{b['tagline']}</div></div></div>
 <div class="dbm-issue"><span class="dbm-issue-desktop">{issue}</span><span class="dbm-issue-mobile">{mobile_issue}</span></div>
 </div>
 <div class="dbm-rule"></div><div class="dbm-rule-thin"></div>

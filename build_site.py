@@ -146,7 +146,10 @@ def render_page(measures, snapshot, generated_at, site_url=None):
     site_url = (site_url or SITE_URL).rstrip("/") + "/"
     image_url = urljoin(site_url, "og.png")
     title = escape(ui.BRAND["name"], quote=True)
-    description = escape(ui.BRAND["standfirst"], quote=True)
+    description = escape(
+        f'{ui.BRAND["tagline"]} Weekly port and route data on the dry bulk market.',
+        quote=True,
+    )
     canonical = (
         f'<link rel="canonical" href="{escape(site_url, quote=True)}">\n'
         f'<meta property="og:url" content="{escape(site_url, quote=True)}">'
@@ -226,8 +229,15 @@ def build(output=ROOT / "site", site_url=None):
         output.mkdir(parents=True, exist_ok=True)
         for path in staging.iterdir():
             shutil.copy2(path, output / path.name)
-        for obsolete in output.glob("dbm-favicon*"):
-            if obsolete.is_file():
+        retained_icons = {favicon.name for favicon in FAVICONS}
+        for obsolete in output.rglob("*"):
+            is_icon = any(word in obsolete.stem.lower() for word in ("favicon", "icon"))
+            if (
+                obsolete.is_file()
+                and obsolete.suffix.lower() in {".png", ".svg", ".ico", ".webp"}
+                and is_icon
+                and obsolete.relative_to(output).as_posix() not in retained_icons
+            ):
                 obsolete.unlink()
     print(f"Built {output / 'index.html'}")
     print(f"Saved {output / 'data.json'} and 1200×630 {output / 'og.png'}")
