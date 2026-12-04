@@ -134,6 +134,13 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .dbm-stand-p {{ font-size:19px; line-height:1.45; color:var(--ink); margin:0; max-width:640px; text-wrap:pretty; }}
 .dbm-by {{ font-size:13px; color:var(--muted); white-space:nowrap; }}
 .dbm-by b {{ color:var(--ink); font-weight:500; }}
+.dbm-by a.dbm-author-link, .dbm-foot a.dbm-author-link {{
+  color:inherit !important; font-weight:inherit; text-decoration:none !important;
+  text-underline-offset:3px; text-decoration-thickness:1px;
+}}
+.dbm-by a.dbm-author-link:hover, .dbm-foot a.dbm-author-link:hover {{
+  text-decoration-line:underline !important;
+}}
 @media (max-width: 640px) {{
   .dbm-stand {{ grid-template-columns: 1fr; gap:8px; }} .dbm-stand-p {{ font-size:17px; }}
   .dbm-word {{ font-size:19px; }}
@@ -233,7 +240,7 @@ def masthead(data_to, chain=None, routes_to=None):
 </div>
 <div class="dbm-rule"></div><div class="dbm-rule-thin"></div>
 <div class="dbm-stand"><div class="dbm-stand-p">{b['standfirst']}</div>
-<div class="dbm-by">Analysis by <b>{b['author']}</b></div></div>
+<div class="dbm-by">Analysis by <b><a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a></b></div></div>
 {links}
 """)
 
@@ -412,6 +419,6 @@ def footer(source_text):
     _html(f"""
 <div class="dbm-foot">
 <div class="dbm-lock">{_mark_svg(18)}<span class="dbm-word">{b['name']}</span></div>
-<div>Analysis by {b['author']} · Data: IMF PortWatch, UN Global Platform</div>
+<div>Analysis by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform</div>
 </div>
 """)
