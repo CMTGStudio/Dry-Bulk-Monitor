@@ -114,16 +114,28 @@ def percent_change(current: float, previous: float) -> str:
     return f"{(current / previous - 1) * 100:+.1f}%"
 
 
+def weekly_comparison(average: pd.Series) -> pd.DataFrame:
+    """Use one Sunday index for current values and the exact 52-week lag."""
+    weekly = average.sort_index()
+    if not weekly.index.is_unique or not (weekly.index.day_of_week == 6).all():
+        raise ValueError("Chart comparisons require unique Sunday week-ending dates.")
+    calendar = pd.date_range(weekly.index.min(), weekly.index.max(), freq="W-SUN")
+    weekly = weekly.reindex(calendar)
+    return pd.DataFrame({"current": weekly, "earlier": weekly.shift(52)})
+
+
 def reading(average: pd.Series) -> tuple[float, float | None, float | None]:
-    """Adapt the existing formatted comparisons for the supplied UI helpers."""
-    latest = average.iloc[-1]
-    earlier = average.shift(52)
-    def number(value: str) -> float | None:
-        return None if value == "N/A" else float(value.rstrip("%"))
+    """Compare the latest reading to the dashed line at exactly the same date."""
+    comparison = weekly_comparison(average)
+    latest = comparison["current"].iloc[-1]
+    def number(previous: float) -> float | None:
+        if pd.isna(latest) or pd.isna(previous) or previous == 0:
+            return None
+        return float((latest / previous - 1) * 100)
     return (
         latest,
-        number(percent_change(latest, earlier.iloc[-1])),
-        number(percent_change(latest, average.iloc[-2])),
+        number(comparison["earlier"].iloc[-1]),
+        number(comparison["current"].iloc[-2]),
     )
 
 
@@ -132,26 +144,39 @@ def reading_card(label: str, average: pd.Series, unit="Mt", decimals=1) -> str:
     return ui.card(label, latest, unit, yoy=yoy, wow=wow, decimals=decimals)
 
 
-def comparison_chart(average: pd.Series) -> go.Figure:
+def comparison_chart(average: pd.Series, label: str) -> go.Figure:
     """Pass the same 26-week series and 52-week comparison to the style module."""
-    recent = average.tail(26)
-    prior = average.shift(52).reindex(recent.index)
+    comparison = weekly_comparison(average).tail(26)
+    recent = comparison["current"]
+    prior = comparison["earlier"]
+    # Explicit lists prevent Plotly from inferring different date coordinates.
+    dates = comparison.index.strftime("%Y-%m-%d").tolist()
     figure = go.Figure()
     figure.add_trace(go.Scatter(
-        x=recent.index, y=recent, name="This year", mode="lines",
+        x=dates, y=recent.tolist(), name="This year", mode="lines", connectgaps=False,
     ))
     figure.add_trace(go.Scatter(
-        x=prior.index, y=prior, name="A year earlier", mode="lines",
+        x=dates, y=prior.tolist(), name="A year earlier", mode="lines",
+        connectgaps=False,
         line={"dash": "dash"},
         customdata=(prior.index - pd.Timedelta(weeks=52)).strftime("%d %b %Y"),
     ))
+    def endpoint(series: pd.Series) -> str:
+        date = series.last_valid_index()
+        return "date=n/a value=n/a" if date is None else (
+            f"date={date:%Y-%m-%d} value={series.loc[date]:.6f}"
+        )
+    print(
+        f"[Dry Bulk Monitor] {label} | This year: {endpoint(recent)} | "
+        f"A year earlier (plotted date): {endpoint(prior)}",
+        flush=True,
+    )
     return figure
 
 
 def show_group(group: str, average: pd.Series) -> None:
-    ui.label(group)
     ui.cards([reading_card(group, average)])
-    ui.chart(comparison_chart(average), unit="Mt")
+    ui.chart(comparison_chart(average, group), unit="Mt")
     ports = [name for name, region in PORTS.values() if region == group]
     ui.caption(" · ".join(ports))
     if average.shift(52).tail(26).isna().any():
@@ -245,7 +270,7 @@ def show_china_imports() -> None:
     with numbers:
         ui.cards([reading_card("China imports", average)])
     with chart:
-        ui.chart(comparison_chart(average), unit="Mt")
+        ui.chart(comparison_chart(average, "China imports"), unit="Mt")
     ui.caption(
         "All dry bulk cargoes (iron ore, coal, grain, bauxite and more) arriving at "
         "Chinese ports. PortWatch overstates recent falls: in October 2026 it shows "
@@ -336,9 +361,8 @@ def route_weekly_averages(daily: pd.DataFrame) -> pd.DataFrame:
 
 
 def show_route(name: str, average: pd.Series) -> None:
-    ui.label(name)
     ui.cards([reading_card(name, average, unit="ships", decimals=0)])
-    ui.chart(comparison_chart(average), unit="ships", decimals=0)
+    ui.chart(comparison_chart(average, name), unit="ships", decimals=0)
     if average.shift(52).tail(26).isna().any():
         ui.caption("Year-earlier comparisons are shown only where history is available.")
 
@@ -391,7 +415,7 @@ def show_coal_exports() -> None:
     with numbers:
         ui.cards([reading_card("Hay Point", average)])
     with chart:
-        ui.chart(comparison_chart(average), unit="Mt")
+        ui.chart(comparison_chart(average, "Hay Point coal"), unit="Mt")
     ui.caption(
         "Hay Point ships almost entirely steelmaking (coking) coal, which goes into "
         "blast furnaces alongside iron ore. Comparing it with iron ore shows whether "
@@ -403,9 +427,9 @@ def show_coal_exports() -> None:
 
 def glance_cards(average: pd.DataFrame) -> list[str]:
     """Build presentation cards from the existing cached section calculations."""
-    cards = [reading_card(group, average[group]) for group in ["Pilbara", "Brazil"]]
+    cards = [reading_card("Pilbara iron ore", average["Pilbara"])]
     for label, loader in [
-        ("Hay Point", lambda: coal_weekly_averages(download_coal_exports())),
+        ("Hay Point coal", lambda: coal_weekly_averages(download_coal_exports())),
         ("China imports", lambda: china_weekly_averages(download_china_imports())),
     ]:
         try:
@@ -414,12 +438,11 @@ def glance_cards(average: pd.DataFrame) -> list[str]:
             cards.append(ui.card(label, None, "Mt"))
     try:
         routes = route_weekly_averages(download_shipping_routes())
-        cards.extend(
-            reading_card(name, routes[route], unit="ships", decimals=0)
-            for route, name in ROUTES.items()
-        )
+        cards.append(reading_card(
+            "Panama transits", routes["chokepoint2"], unit="ships", decimals=0,
+        ))
     except (requests.RequestException, ValueError, KeyError, TypeError):
-        cards.extend(ui.card(name, None, "ships", decimals=0) for name in ROUTES.values())
+        cards.append(ui.card("Panama transits", None, "ships", decimals=0))
     return cards
 
 
@@ -436,10 +459,14 @@ def main() -> None:
         st.stop()
 
     latest = average.index[-1]
+    try:
+        routes_to = route_weekly_averages(download_shipping_routes()).index[-1]
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        routes_to = None  # The routes section displays its own error and retry control.
     ui.masthead(latest, [
         ("iron-ore", "Iron ore"), ("coal", "Steelmaking coal"),
         ("china", "China imports"), ("routes", "Shipping routes"),
-    ])
+    ], routes_to=routes_to)
     with st.spinner("Preparing this week's readings…"):
         ui.glance(glance_cards(average))
     _, yoy, wow = reading(average["Pilbara"])

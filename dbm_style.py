@@ -179,6 +179,21 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 [data-testid="stPlotlyChart"] {{ background:transparent; }}
 /* footer */
 [data-testid="stExpander"] {{ border:1px solid var(--hair) !important; border-radius:0 !important; background:var(--raised); margin-top:48px; }}
+[data-testid="stExpander"]:focus-within {{
+  border-color:var(--hair) !important; border-radius:0 !important;
+  outline:none !important; box-shadow:none !important;
+}}
+[data-testid="stExpander"] details,
+[data-testid="stExpander"] details[open],
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary:focus,
+[data-testid="stExpander"] summary:active {{
+  border:0 !important; border-radius:0 !important; outline:none !important;
+  box-shadow:none !important;
+}}
+[data-testid="stExpander"] summary:focus-visible {{
+  outline:1px solid var(--hair) !important; outline-offset:-2px;
+}}
 [data-testid="stExpander"] summary p {{ font-family:var(--display) !important; font-weight:600; letter-spacing:.08em;
   text-transform:uppercase; font-size:12px !important; color:var(--ink); }}
 [data-testid="stExpander"] p {{ font-size:14px; line-height:1.6; color:var(--ink-2); }}
@@ -194,7 +209,7 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 # ---------------------------------------------------------------------------
 # 3. MASTHEAD
 # ---------------------------------------------------------------------------
-def masthead(data_to, chain=None):
+def masthead(data_to, chain=None, routes_to=None):
     """data_to: a date or pandas Timestamp (last full week end).
     chain: list of (anchor_id, label) for the steel-chain strip under the header."""
     b = BRAND
@@ -204,6 +219,8 @@ def masthead(data_to, chain=None):
         issue = f"<b>Week {week}</b> &nbsp;·&nbsp; Data to {date_txt}"
     except AttributeError:
         issue = f"Data to {data_to}"
+    if routes_to is not None:
+        issue += f" &nbsp;·&nbsp; routes to {routes_to.day} {routes_to.strftime('%b %Y')}"
     links = ""
     if chain:
         links = '<nav class="dbm-chain">' + "".join(
@@ -350,9 +367,17 @@ def style_fig(fig, unit="Mt", decimals=1, height=CHART_HEIGHT):
         legend=dict(orientation="h", x=0, xanchor="left", y=1.02, yanchor="bottom", title=None,
                     font=dict(size=12, color=b["ink_2"]), bgcolor="rgba(0,0,0,0)"),
     )
+    # Keep both traces on the same visible weekly window; do not pad into January.
+    axis = {}
+    if current is not None and current.x is not None and len(current.x):
+        dates = list(current.x)
+        positions = sorted({round(i * (len(dates) - 1) / 3) for i in range(4)})
+        axis = dict(type="date", range=[dates[0], dates[-1]], autorange=False,
+                    tickmode="array", tickvals=[dates[i] for i in positions])
     fig.update_xaxes(showgrid=False, showline=True, linecolor=b["hairline"], linewidth=1,
                      ticks="outside", ticklen=4, tickcolor=b["hairline"], tickformat="%d %b",
-                     title=None, zeroline=False, showspikes=False)
+                     tickangle=0, nticks=4,
+                     title=None, zeroline=False, showspikes=False, **axis)
     fig.update_yaxes(showgrid=True, gridcolor=b["hairline"], gridwidth=1, zeroline=False,
                      showline=False, ticks="", title=None, side="left",
                      tickformat=f",.{decimals}f" if decimals else ",.0f")
