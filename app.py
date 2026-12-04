@@ -9,6 +9,12 @@ import streamlit as st
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+import dbm_style as ui
+
+# Configure the page before any Streamlit rendering or cache registration.
+ui.page_config()
+ui.setup()
+
 from coal_data import coal_weekly_averages, download_coal_exports
 
 URL = (
@@ -108,45 +114,48 @@ def percent_change(current: float, previous: float) -> str:
     return f"{(current / previous - 1) * 100:+.1f}%"
 
 
-def show_group(group: str, average: pd.Series) -> None:
-    st.subheader(group)
-    ports = [name for name, region in PORTS.values() if region == group]
-    st.caption(" · ".join(ports))
+def reading(average: pd.Series) -> tuple[float, float | None, float | None]:
+    """Adapt the existing formatted comparisons for the supplied UI helpers."""
     latest = average.iloc[-1]
     earlier = average.shift(52)
-    metrics = st.columns(3)
-    metrics[0].metric("4-week avg per week", f"{latest:.1f} Mt")
-    metrics[1].metric("Vs a year earlier", percent_change(latest, earlier.iloc[-1]))
-    metrics[2].metric("Vs previous week", percent_change(latest, average.iloc[-2]))
+    def number(value: str) -> float | None:
+        return None if value == "N/A" else float(value.rstrip("%"))
+    return (
+        latest,
+        number(percent_change(latest, earlier.iloc[-1])),
+        number(percent_change(latest, average.iloc[-2])),
+    )
 
-    # Align the year-earlier line to this year's week-ending dates.
+
+def reading_card(label: str, average: pd.Series, unit="Mt", decimals=1) -> str:
+    latest, yoy, wow = reading(average)
+    return ui.card(label, latest, unit, yoy=yoy, wow=wow, decimals=decimals)
+
+
+def comparison_chart(average: pd.Series) -> go.Figure:
+    """Pass the same 26-week series and 52-week comparison to the style module."""
     recent = average.tail(26)
-    prior = earlier.reindex(recent.index)
+    prior = average.shift(52).reindex(recent.index)
     figure = go.Figure()
     figure.add_trace(go.Scatter(
         x=recent.index, y=recent, name="This year", mode="lines",
-        line={"color": "#1F74AD", "width": 3},
-        hovertemplate="%{x|%d %b %Y}<br>%{y:.2f} Mt/week<extra>This year</extra>",
     ))
     figure.add_trace(go.Scatter(
         x=prior.index, y=prior, name="A year earlier", mode="lines",
-        line={"color": "#979797", "width": 2, "dash": "dash"},
+        line={"dash": "dash"},
         customdata=(prior.index - pd.Timedelta(weeks=52)).strftime("%d %b %Y"),
-        hovertemplate=(
-            "%{customdata}<br>%{y:.2f} Mt/week<extra>A year earlier</extra>"
-        ),
     ))
-    figure.update_layout(
-        template="plotly_white", height=360,
-        margin={"l": 0, "r": 12, "t": 15, "b": 0},
-        legend={"orientation": "h", "y": 1.13, "x": 0},
-        yaxis_title="Million tonnes per week",
-        xaxis={"title": None, "type": "date", "tickformat": "%d %b"},
-        hovermode="x unified",
-    )
-    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
-    if prior.isna().any():
-        st.caption("Year-earlier comparisons are shown only where history is available.")
+    return figure
+
+
+def show_group(group: str, average: pd.Series) -> None:
+    ui.label(group)
+    ui.cards([reading_card(group, average)])
+    ui.chart(comparison_chart(average), unit="Mt")
+    ports = [name for name, region in PORTS.values() if region == group]
+    ui.caption(" · ".join(ports))
+    if average.shift(52).tail(26).isna().any():
+        ui.caption("Year-earlier comparisons are shown only where history is available.")
 
 
 @st.cache_data(ttl=43200, show_spinner=False)
@@ -215,59 +224,36 @@ def china_weekly_averages(daily: pd.DataFrame) -> pd.Series:
 
 
 def show_china_imports() -> None:
-    st.header("China dry bulk imports")
     try:
         with st.spinner("Loading daily China import totals from IMF PortWatch…"):
             average = china_weekly_averages(download_china_imports())
     except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+        ui.section("china", 3, "China imports", "China dry bulk imports")
         st.error(f"Unable to load China import data. {error}")
         if st.button("Retry China imports"):
             download_china_imports.clear()
             st.rerun()
         return
 
-    st.caption(
-        f"Data to {average.index[-1]:%d %B %Y} · Four-week rolling averages · "
-        "Monday-to-Sunday weeks · Last 26 weeks"
+    _, yoy, wow = reading(average)
+    ui.section(
+        "china", 3, "China imports",
+        ui.finding("China's dry bulk imports", yoy, wow),
+        f"All dry bulk cargoes · Data to {average.index[-1]:%d %B %Y}",
     )
-    latest = average.iloc[-1]
-    earlier = average.shift(52)
-    metrics = st.columns(3)
-    metrics[0].metric("4-week avg per week", f"{latest:.1f} Mt")
-    metrics[1].metric("Vs a year earlier", percent_change(latest, earlier.iloc[-1]))
-    metrics[2].metric("Vs previous week", percent_change(latest, average.iloc[-2]))
-
-    recent = average.tail(26)
-    prior = earlier.reindex(recent.index)
-    figure = go.Figure()
-    figure.add_trace(go.Scatter(
-        x=recent.index, y=recent, name="This year", mode="lines",
-        line={"color": "#1F74AD", "width": 3},
-        hovertemplate="%{x|%d %b %Y}<br>%{y:.2f} Mt/week<extra>This year</extra>",
-    ))
-    figure.add_trace(go.Scatter(
-        x=prior.index, y=prior, name="A year earlier", mode="lines",
-        line={"color": "#979797", "width": 2, "dash": "dash"},
-        customdata=(prior.index - pd.Timedelta(weeks=52)).strftime("%d %b %Y"),
-        hovertemplate="%{customdata}<br>%{y:.2f} Mt/week<extra>A year earlier</extra>",
-    ))
-    figure.update_layout(
-        template="plotly_white", height=360,
-        margin={"l": 0, "r": 12, "t": 15, "b": 0},
-        legend={"orientation": "h", "y": 1.13, "x": 0},
-        yaxis_title="Million tonnes per week",
-        xaxis={"title": None, "type": "date", "tickformat": "%d %b"},
-        hovermode="x unified",
-    )
-    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
-    st.caption(
+    numbers, chart = ui.split()
+    with numbers:
+        ui.cards([reading_card("China imports", average)])
+    with chart:
+        ui.chart(comparison_chart(average), unit="Mt")
+    ui.caption(
         "All dry bulk cargoes (iron ore, coal, grain, bauxite and more) arriving at "
         "Chinese ports. PortWatch overstates recent falls: in October 2026 it shows "
         "imports down about 9% on a year earlier, while China customs data shows iron "
         "ore down 5.1% and coal down 5.5%. Read it for direction, not exact size."
     )
-    if prior.isna().any():
-        st.caption("Year-earlier comparisons are shown only where history is available.")
+    if average.shift(52).tail(26).isna().any():
+        ui.caption("Year-earlier comparisons are shown only where history is available.")
 
 
 CHOKEPOINT_URL = (
@@ -350,60 +336,34 @@ def route_weekly_averages(daily: pd.DataFrame) -> pd.DataFrame:
 
 
 def show_route(name: str, average: pd.Series) -> None:
-    st.subheader(name)
-    latest = average.iloc[-1]
-    earlier = average.shift(52)
-    metrics = st.columns(3)
-    metrics[0].metric("Ships per week (4-week avg)", f"{latest:,.0f}")
-    metrics[1].metric("Vs a year earlier", percent_change(latest, earlier.iloc[-1]))
-    metrics[2].metric("Vs previous week", percent_change(latest, average.iloc[-2]))
-
-    recent = average.tail(26)
-    prior = earlier.reindex(recent.index)
-    figure = go.Figure()
-    figure.add_trace(go.Scatter(
-        x=recent.index, y=recent, name="This year", mode="lines",
-        line={"color": "#1F74AD", "width": 3},
-        hovertemplate="%{x|%d %b %Y}<br>%{y:,.0f} ships/week<extra>This year</extra>",
-    ))
-    figure.add_trace(go.Scatter(
-        x=prior.index, y=prior, name="A year earlier", mode="lines",
-        line={"color": "#979797", "width": 2, "dash": "dash"},
-        customdata=(prior.index - pd.Timedelta(weeks=52)).strftime("%d %b %Y"),
-        hovertemplate="%{customdata}<br>%{y:,.0f} ships/week<extra>A year earlier</extra>",
-    ))
-    figure.update_layout(
-        template="plotly_white", height=360,
-        margin={"l": 0, "r": 12, "t": 15, "b": 0},
-        legend={"orientation": "h", "y": 1.13, "x": 0},
-        yaxis_title="Ships per week",
-        xaxis={"title": None, "type": "date", "tickformat": "%d %b"},
-        hovermode="x unified",
-    )
-    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
-    if prior.isna().any():
-        st.caption("Year-earlier comparisons are shown only where history is available.")
+    ui.label(name)
+    ui.cards([reading_card(name, average, unit="ships", decimals=0)])
+    ui.chart(comparison_chart(average), unit="ships", decimals=0)
+    if average.shift(52).tail(26).isna().any():
+        ui.caption("Year-earlier comparisons are shown only where history is available.")
 
 
 def show_shipping_routes() -> None:
-    st.header("Shipping routes")
     try:
         with st.spinner("Loading daily shipping route data from IMF PortWatch…"):
             average = route_weekly_averages(download_shipping_routes())
     except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+        ui.section("routes", 4, "Shipping routes", "Shipping routes")
         st.error(f"Unable to load shipping route data. {error}")
         if st.button("Retry shipping routes"):
             download_shipping_routes.clear()
             st.rerun()
         return
-    st.caption(
-        f"Data to {average.index[-1]:%d %B %Y} · Four-week rolling averages · "
-        "Monday-to-Sunday weeks · Last 26 weeks"
+    _, yoy, wow = reading(average["chokepoint7"])
+    ui.section(
+        "routes", 4, "Shipping routes",
+        ui.finding("Cape of Good Hope transits", yoy, wow),
+        f"Dry bulk ships per week · Data to {average.index[-1]:%d %B %Y}",
     )
     for column, (route, name) in zip(st.columns(3), ROUTES.items()):
         with column:
             show_route(name, average[route])
-    st.caption(
+    ui.caption(
         "Dry bulk ships passing each route per week. Longer routes tie up ships for "
         "more days, so a shift from Suez or Panama to the Cape of Good Hope "
         "effectively reduces the available fleet and tends to support freight rates."
@@ -411,63 +371,59 @@ def show_shipping_routes() -> None:
 
 
 def show_coal_exports() -> None:
-    st.header("Steelmaking coal exports")
     try:
         with st.spinner("Loading daily Hay Point exports from IMF PortWatch…"):
             average = coal_weekly_averages(download_coal_exports())
     except (requests.RequestException, ValueError, KeyError, TypeError) as error:
+        ui.section("coal", 2, "Steelmaking coal", "Steelmaking coal exports")
         st.error(f"Unable to load steelmaking coal exports. {error}")
         if st.button("Retry coal exports"):
             download_coal_exports.clear()
             st.rerun()
         return
-    st.caption(
-        f"Hay Point, Queensland, Australia · Data to {average.index[-1]:%d %B %Y} · "
-        "Four-week rolling averages · Monday-to-Sunday weeks · Last 26 weeks"
+    _, yoy, wow = reading(average)
+    ui.section(
+        "coal", 2, "Steelmaking coal",
+        ui.finding("Hay Point coal exports", yoy, wow),
+        f"Hay Point, Queensland, Australia · Data to {average.index[-1]:%d %B %Y}",
     )
-    latest = average.iloc[-1]
-    earlier = average.shift(52)
-    metrics = st.columns(3)
-    metrics[0].metric("4-week avg per week", f"{latest:.1f} Mt")
-    metrics[1].metric("Vs a year earlier", percent_change(latest, earlier.iloc[-1]))
-    metrics[2].metric("Vs previous week", percent_change(latest, average.iloc[-2]))
-
-    recent = average.tail(26)
-    prior = earlier.reindex(recent.index)
-    figure = go.Figure()
-    figure.add_trace(go.Scatter(
-        x=recent.index, y=recent, name="This year", mode="lines",
-        line={"color": "#1F74AD", "width": 3},
-        hovertemplate="%{x|%d %b %Y}<br>%{y:.2f} Mt/week<extra>This year</extra>",
-    ))
-    figure.add_trace(go.Scatter(
-        x=prior.index, y=prior, name="A year earlier", mode="lines",
-        line={"color": "#979797", "width": 2, "dash": "dash"},
-        customdata=(prior.index - pd.Timedelta(weeks=52)).strftime("%d %b %Y"),
-        hovertemplate="%{customdata}<br>%{y:.2f} Mt/week<extra>A year earlier</extra>",
-    ))
-    figure.update_layout(
-        template="plotly_white", height=360,
-        margin={"l": 0, "r": 12, "t": 15, "b": 0},
-        legend={"orientation": "h", "y": 1.13, "x": 0},
-        yaxis_title="Million tonnes per week",
-        xaxis={"title": None, "type": "date", "tickformat": "%d %b"},
-        hovermode="x unified",
-    )
-    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
-    st.caption(
+    numbers, chart = ui.split()
+    with numbers:
+        ui.cards([reading_card("Hay Point", average)])
+    with chart:
+        ui.chart(comparison_chart(average), unit="Mt")
+    ui.caption(
         "Hay Point ships almost entirely steelmaking (coking) coal, which goes into "
         "blast furnaces alongside iron ore. Comparing it with iron ore shows whether "
         "steelmakers are buying both inputs together or shifting their mix."
     )
-    if prior.isna().any():
-        st.caption("Year-earlier comparisons are shown only where history is available.")
+    if average.shift(52).tail(26).isna().any():
+        ui.caption("Year-earlier comparisons are shown only where history is available.")
+
+
+def glance_cards(average: pd.DataFrame) -> list[str]:
+    """Build presentation cards from the existing cached section calculations."""
+    cards = [reading_card(group, average[group]) for group in ["Pilbara", "Brazil"]]
+    for label, loader in [
+        ("Hay Point", lambda: coal_weekly_averages(download_coal_exports())),
+        ("China imports", lambda: china_weekly_averages(download_china_imports())),
+    ]:
+        try:
+            cards.append(reading_card(label, loader()))
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            cards.append(ui.card(label, None, "Mt"))
+    try:
+        routes = route_weekly_averages(download_shipping_routes())
+        cards.extend(
+            reading_card(name, routes[route], unit="ships", decimals=0)
+            for route, name in ROUTES.items()
+        )
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        cards.extend(ui.card(name, None, "ships", decimals=0) for name in ROUTES.values())
+    return cards
 
 
 def main() -> None:
-    st.set_page_config(page_title="Dry Bulk Monitor", layout="wide")
-    st.title("Dry Bulk Monitor")
-    st.write("Weekly port data on the dry bulk market")
     try:
         with st.spinner("Downloading daily port data from IMF PortWatch…"):
             average, last_day = weekly_averages(download_data())
@@ -476,30 +432,33 @@ def main() -> None:
         if st.button("Try again"):
             download_data.clear()
             st.rerun()
-        st.caption(FOOTER)
+        ui.footer(FOOTER)
         st.stop()
 
     latest = average.index[-1]
-    st.caption(f"Data to {latest:%d %B %Y}")
-    st.header("Iron ore exports")
-    st.caption(
-        "Four-week rolling averages · Monday-to-Sunday weeks · Last 26 weeks"
+    ui.masthead(latest, [
+        ("iron-ore", "Iron ore"), ("coal", "Steelmaking coal"),
+        ("china", "China imports"), ("routes", "Shipping routes"),
+    ])
+    with st.spinner("Preparing this week's readings…"):
+        ui.glance(glance_cards(average))
+    _, yoy, wow = reading(average["Pilbara"])
+    ui.section(
+        "iron-ore", 1, "Iron ore",
+        ui.finding("Pilbara iron ore exports", yoy, wow),
+        "Pilbara and Brazil · Million tonnes per week · Four-week averages",
     )
     for column, group in zip(st.columns(2), ["Pilbara", "Brazil"]):
         with column:
             show_group(group, average[group])
-    st.caption(
+    ui.caption(
         f"Daily data available through {last_day:%d %B %Y}. "
         "Incomplete weeks are excluded. Downloads are cached for 12 hours."
     )
-    st.divider()
     show_coal_exports()
-    st.divider()
     show_china_imports()
-    st.divider()
     show_shipping_routes()
-    st.divider()
-    st.caption(FOOTER)
+    ui.footer(FOOTER)
 
 
 if __name__ == "__main__":

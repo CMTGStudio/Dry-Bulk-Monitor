@@ -7,4 +7,10 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-backgroundColor = "#FFFFFF"
+primaryColor = "#AE3A22"
+backgroundColor = "#F6F4EE"
+secondaryBackgroundColor = "#EDEAE2"
+textColor = "#111A22"
+
+[client]
+toolbarMode = "minimal"
