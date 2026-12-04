@@ -1,10 +1,14 @@
 # Dry Bulk Monitor
 
-A Python Streamlit dashboard of weekly dry bulk exports from Pilbara and Brazil using IMF PortWatch.
+A static dashboard and preserved Python Streamlit app covering dry bulk exports,
+China imports and shipping routes using IMF PortWatch.
 
 ## Run & Operate
 
-- Run button — starts the Streamlit dashboard in Preview.
+- Run button — serves the generated `site/` folder on port 8000 in Preview.
+- `python build_site.py` — regenerate static HTML, JSON, favicons and the social image.
+- `cd site && python -m http.server 8000` — serve the static build manually.
+- The original Streamlit app remains available at `/streamlit/` in Preview.
 - `python3 -m streamlit run app.py --server.port 5000` — run the web app manually.
 - `python3 main.py` — run the original console report.
 - Python metadata and dependencies are defined in `pyproject.toml`.

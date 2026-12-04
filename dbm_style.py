@@ -11,8 +11,6 @@ To change the look later, edit BRAND below. Nothing else needs to change.
 import math
 from pathlib import Path
 
-import streamlit as st
-
 # ---------------------------------------------------------------------------
 # 1. BRAND SETTINGS: the one place to change colours, fonts and names
 # ---------------------------------------------------------------------------
@@ -74,6 +72,7 @@ FAVICON = Path(__file__).parent / "assets" / "brand" / "dbm-favicon.png"
 def page_config():
     """Call this as the very first Streamlit line in app.py (it replaces any
     existing st.set_page_config call): tab title, favicon and wide layout."""
+    import streamlit as st
     st.set_page_config(
         page_title=BRAND["name"],
         page_icon=str(FAVICON) if FAVICON.exists() else None,
@@ -83,13 +82,15 @@ def page_config():
 
 def _html(s):
     """Render raw HTML. Lines are stripped so Markdown never treats them as code."""
+    import streamlit as st
     st.markdown("".join(line.strip() for line in s.splitlines()), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
 # 2. GLOBAL LOOK: fonts, colours, layout, hide Streamlit's own chrome
 # ---------------------------------------------------------------------------
-def setup():
+def stylesheet():
+    """Return the existing brand stylesheet without a Streamlit dependency."""
     b = BRAND
     css = f"""
 <style>
@@ -210,13 +211,17 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .dbm-foot .dbm-word {{ font-size:15px; }}
 </style>
 """
-    _html(css)
+    return css
+
+
+def setup():
+    _html(stylesheet())
 
 
 # ---------------------------------------------------------------------------
 # 3. MASTHEAD
 # ---------------------------------------------------------------------------
-def masthead(data_to, chain=None, routes_to=None):
+def masthead_html(data_to, chain=None, routes_to=None):
     """data_to: a date or pandas Timestamp (last full week end).
     chain: list of (anchor_id, label) for the steel-chain strip under the header."""
     b = BRAND
@@ -233,7 +238,7 @@ def masthead(data_to, chain=None, routes_to=None):
         links = '<nav class="dbm-chain">' + "".join(
             f'<a href="#{aid}"><span>{i:02d}</span>{label}</a>' for i, (aid, label) in enumerate(chain, 1)
         ) + "</nav>"
-    _html(f"""
+    return f"""
 <div class="dbm-top">
 <div class="dbm-lock">{_mark_svg(30)}<span class="dbm-word">{b['name']}</span></div>
 <div class="dbm-issue">{issue}</div>
@@ -242,7 +247,11 @@ def masthead(data_to, chain=None, routes_to=None):
 <div class="dbm-stand"><div class="dbm-stand-p">{b['standfirst']}</div>
 <div class="dbm-by">Analysis by <b><a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a></b></div></div>
 {links}
-""")
+"""
+
+
+def masthead(data_to, chain=None, routes_to=None):
+    _html(masthead_html(data_to, chain, routes_to))
 
 
 # ---------------------------------------------------------------------------
@@ -269,14 +278,24 @@ def card(label, value, unit, yoy=None, wow=None, decimals=1, lead=False):
             f'<div class="dbm-card-v">{v}<small>{unit}</small></div>{deltas}</div>')
 
 
-def cards(card_html_list, fill_row=False):
+def cards_html(card_html_list, fill_row=False):
     cls = "dbm-cards fit" if fill_row else "dbm-cards"
-    _html(f'<div class="{cls}">' + "".join(card_html_list) + "</div>")
+    return f'<div class="{cls}">' + "".join(card_html_list) + "</div>"
+
+
+def cards(card_html_list, fill_row=False):
+    _html(cards_html(card_html_list, fill_row))
+
+
+def glance_html(card_html_list):
+    return (
+        '<div class="dbm-eyebrow">This week at a glance · 4-week averages</div>'
+        + cards_html(card_html_list, fill_row=True)
+    )
 
 
 def glance(card_html_list):
-    _html('<div class="dbm-eyebrow">This week at a glance · 4-week averages</div>')
-    cards(card_html_list, fill_row=True)
+    _html(glance_html(card_html_list))
 
 
 # ---------------------------------------------------------------------------
@@ -298,15 +317,20 @@ def finding(subject, yoy, wow, verb="are"):
     return subject
 
 
-def section(anchor, number, kicker, headline, dek=None):
+def section_html(anchor, number, kicker, headline, dek=None):
     d = f'<div class="dbm-dek">{dek}</div>' if dek else ""
-    _html(f'<div class="dbm-sec" id="{anchor}"><div class="dbm-kick">{number:02d} · {kicker}</div>'
-          f'<h2 class="dbm-h">{headline}</h2>{d}</div>')
+    return (f'<div class="dbm-sec" id="{anchor}"><div class="dbm-kick">{number:02d} · {kicker}</div>'
+            f'<h2 class="dbm-h">{headline}</h2>{d}</div>')
+
+
+def section(anchor, number, kicker, headline, dek=None):
+    _html(section_html(anchor, number, kicker, headline, dek))
 
 
 def split():
     """Two columns for a single-chart section: numbers on the left, chart on
     the right. They stack on a phone."""
+    import streamlit as st
     return st.columns([1, 2.8], gap="large")
 
 
@@ -314,8 +338,12 @@ def label(text):
     _html(f'<div class="dbm-label">{text}</div>')
 
 
+def caption_html(text):
+    return f'<div class="dbm-cap">{text}</div>'
+
+
 def caption(text):
-    _html(f'<div class="dbm-cap">{text}</div>')
+    _html(caption_html(text))
 
 
 # ---------------------------------------------------------------------------
@@ -393,6 +421,7 @@ def style_fig(fig, unit="Mt", decimals=1, height=CHART_HEIGHT):
 
 def chart(fig, unit="Mt", decimals=1, note=True):
     """Style and draw a chart, with the small 'axis' note under it."""
+    import streamlit as st
     style_fig(fig, unit=unit, decimals=decimals)
     try:                                   # newer Streamlit
         st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
@@ -411,14 +440,21 @@ METHOD = (
 )
 
 
-def footer(source_text):
+def footer_html(updated_at=None):
     b = BRAND
-    with st.expander("Sources and method"):
-        st.markdown(source_text)
-        st.markdown(METHOD)
-    _html(f"""
+    updated = f'<div class="dbm-updated">Updated {updated_at}</div>' if updated_at else ""
+    return f"""
 <div class="dbm-foot">
 <div class="dbm-lock">{_mark_svg(18)}<span class="dbm-word">{b['name']}</span></div>
 <div>Analysis by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform</div>
+{updated}
 </div>
-""")
+"""
+
+
+def footer(source_text):
+    import streamlit as st
+    with st.expander("Sources and method"):
+        st.markdown(source_text)
+        st.markdown(METHOD)
+    _html(footer_html())

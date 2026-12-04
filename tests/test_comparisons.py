@@ -5,7 +5,8 @@ import unittest
 import pandas as pd
 
 import dbm_style as ui
-from app import comparison_chart, reading, weekly_comparison
+from charts import comparison_chart
+from data import reading, weekly_comparison
 
 
 class WeeklyComparisonTests(unittest.TestCase):

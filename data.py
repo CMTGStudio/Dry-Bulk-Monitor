@@ -1,0 +1,322 @@
+"""Shared PortWatch downloads and calculations, independent of Streamlit."""
+
+import json
+
+import pandas as pd
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+URL = (
+    "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/"
+    "Daily_Ports_Data/FeatureServer/0/query"
+)
+PORTS = {
+    "port955": ("Port Hedland", "Pilbara"),
+    "port276": ("Dampier", "Pilbara"),
+    "port981": ("Port Walcott", "Pilbara"),
+    "port1328": ("Tubarao", "Brazil"),
+    "port506": ("Itaqui", "Brazil"),
+    "port2045": ("Itaguai", "Brazil"),
+}
+CHOKEPOINT_URL = (
+    "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/"
+    "Daily_Chokepoints_Data/FeatureServer/0/query"
+)
+ROUTES = {
+    "chokepoint7": "Cape of Good Hope",
+    "chokepoint1": "Suez",
+    "chokepoint2": "Panama",
+}
+
+
+def download_data() -> pd.DataFrame:
+    """Download all six ports since January 2025 in pages of 1,000."""
+    ids = ",".join(f"'{port}'" for port in PORTS)
+    rows, offset = [], 0
+    retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
+    with requests.Session() as session:
+        session.mount("https://", HTTPAdapter(max_retries=retry))
+        while True:
+            response = session.get(
+                URL,
+                params={
+                    "where": f"portid IN ({ids}) AND year >= 2025",
+                    "outFields": "date,portid,export_dry_bulk,portcalls_dry_bulk",
+                    "orderByFields": "ObjectId",
+                    "resultOffset": offset,
+                    "resultRecordCount": 1000,
+                    "f": "json",
+                },
+                timeout=(10, 60),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if "error" in payload:
+                raise ValueError(f"PortWatch returned an error: {payload['error']}")
+            if "features" not in payload:
+                raise ValueError("PortWatch did not return the expected data.")
+            batch = [feature["attributes"] for feature in payload["features"]]
+            rows.extend(batch)
+            if len(batch) < 1000:
+                break
+            offset += 1000
+    if not rows:
+        raise ValueError("PortWatch returned no daily data for the selected ports.")
+    return pd.DataFrame(rows)
+
+
+def weekly_averages(daily: pd.DataFrame) -> tuple[pd.DataFrame, pd.Timestamp]:
+    """Keep complete Monday–Sunday weeks and calculate four-week means."""
+    data = daily.copy()
+    data["date"] = pd.to_datetime(data["date"], errors="raise").dt.normalize()
+    data["export_dry_bulk"] = pd.to_numeric(data["export_dry_bulk"], errors="raise")
+    missing = set(PORTS) - set(data["portid"])
+    if missing:
+        names = ", ".join(PORTS[port][0] for port in sorted(missing))
+        raise ValueError(f"PortWatch data is missing these ports: {names}.")
+    if data.duplicated(["date", "portid"]).any():
+        raise ValueError("PortWatch returned duplicate daily observations.")
+    data["group"] = data["portid"].map(lambda port: PORTS[port][1])
+
+    # Use the shared coverage date, not a newer date from only one port.
+    last_day = data.groupby("portid")["date"].max().min()
+    last_sunday = last_day - pd.Timedelta(days=(last_day.weekday() + 1) % 7)
+    data = data[data["date"] <= last_sunday]
+    weekly = data.groupby(
+        [pd.Grouper(key="date", freq="W-SUN"), "group"]
+    )["export_dry_bulk"].agg(["sum", "count"])
+    # Three ports × seven days: missing observations must not become zero exports.
+    weekly.loc[weekly["count"] != 21, "sum"] = float("nan")
+    exports = weekly["sum"].unstack("group").reindex(columns=["Pilbara", "Brazil"])
+    if exports.empty:
+        raise ValueError("Not enough data for a complete Monday-to-Sunday week.")
+    calendar = pd.date_range(exports.index.min(), last_sunday, freq="W-SUN")
+    exports = exports.reindex(calendar)
+    means = (exports / 1_000_000).rolling(window=4, min_periods=4).mean()
+    valid = means.dropna(how="any")
+    if valid.empty:
+        raise ValueError("Four consecutive complete weeks are needed for the charts.")
+    return means.loc[:valid.index[-1]], last_day
+
+
+def percent_change(current: float, previous: float) -> str:
+    """Avoid misleading comparisons when the baseline is unavailable or zero."""
+    if pd.isna(current) or pd.isna(previous) or previous == 0:
+        return "N/A"
+    return f"{(current / previous - 1) * 100:+.1f}%"
+
+
+def weekly_comparison(average: pd.Series) -> pd.DataFrame:
+    """Use one Sunday index for current values and the exact 52-week lag."""
+    weekly = average.sort_index()
+    if not weekly.index.is_unique or not (weekly.index.day_of_week == 6).all():
+        raise ValueError("Chart comparisons require unique Sunday week-ending dates.")
+    calendar = pd.date_range(weekly.index.min(), weekly.index.max(), freq="W-SUN")
+    weekly = weekly.reindex(calendar)
+    return pd.DataFrame({"current": weekly, "earlier": weekly.shift(52)})
+
+
+def reading(average: pd.Series) -> tuple[float, float | None, float | None]:
+    """Compare the latest reading to the dashed line at exactly the same date."""
+    comparison = weekly_comparison(average)
+    latest = comparison["current"].iloc[-1]
+    def number(previous: float) -> float | None:
+        if pd.isna(latest) or pd.isna(previous) or previous == 0:
+            return None
+        return float((latest / previous - 1) * 100)
+    return (
+        latest,
+        number(comparison["earlier"].iloc[-1]),
+        number(comparison["current"].iloc[-2]),
+    )
+
+
+def download_china_imports() -> pd.DataFrame:
+    """Ask PortWatch for daily country totals, rather than individual ports."""
+    rows, offset = [], 0
+    statistics = [{
+        "statisticType": "sum",
+        "onStatisticField": "import_dry_bulk",
+        "outStatisticFieldName": "imports",
+    }]
+    with requests.Session() as session:
+        retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
+        session.mount("https://", HTTPAdapter(max_retries=retry))
+        while True:
+            response = session.get(
+                URL,
+                params={
+                    "where": "ISO3='CHN' AND year >= 2025",
+                    "outStatistics": json.dumps(statistics),
+                    "groupByFieldsForStatistics": "date",
+                    "orderByFields": "date",
+                    "resultOffset": offset,
+                    "resultRecordCount": 1000,
+                    "f": "json",
+                },
+                timeout=(10, 60),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if "error" in payload:
+                raise ValueError(f"PortWatch returned an error: {payload['error']}")
+            if "features" not in payload:
+                raise ValueError("PortWatch did not return the expected China totals.")
+            batch = [feature["attributes"] for feature in payload["features"]]
+            rows.extend(batch)
+            if len(batch) < 1000 and not payload.get("exceededTransferLimit"):
+                break
+            if not batch:
+                raise ValueError("PortWatch pagination stopped before all totals arrived.")
+            offset += len(batch)
+    if not rows:
+        raise ValueError("PortWatch returned no China import data.")
+    return pd.DataFrame(rows)
+
+
+def china_weekly_averages(daily: pd.DataFrame) -> pd.Series:
+    """Apply the same complete-week and four-week averaging method to imports."""
+    data = daily.copy()
+    data["date"] = pd.to_datetime(data["date"], errors="raise").dt.normalize()
+    data["imports"] = pd.to_numeric(data["imports"], errors="raise")
+    if data.empty or data["date"].isna().any():
+        raise ValueError("No valid dates were returned for China imports.")
+    if data["date"].duplicated().any():
+        raise ValueError("PortWatch returned duplicate daily China totals.")
+    last_day = data["date"].max()
+    last_sunday = last_day - pd.Timedelta(days=(last_day.weekday() + 1) % 7)
+    data = data[data["date"] <= last_sunday]
+    weekly = data.set_index("date")["imports"].resample("W-SUN").agg(["sum", "count"])
+    weekly.loc[weekly["count"] != 7, "sum"] = float("nan")
+    average = (weekly["sum"] / 1_000_000).rolling(4, min_periods=4).mean()
+    valid = average.dropna()
+    if valid.empty:
+        raise ValueError("Four consecutive complete weeks of China data are needed.")
+    return average.loc[:valid.index[-1]]
+
+
+def download_shipping_routes() -> pd.DataFrame:
+    """Download daily dry bulk ship counts for the three chokepoints."""
+    ids = ",".join(f"'{route}'" for route in ROUTES)
+    rows, offset = [], 0
+    retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
+    with requests.Session() as session:
+        session.mount("https://", HTTPAdapter(max_retries=retry))
+        while True:
+            response = session.get(
+                CHOKEPOINT_URL,
+                params={
+                    "where": f"portid IN ({ids}) AND year >= 2025",
+                    "outFields": "date,portid,portname,n_dry_bulk",
+                    "orderByFields": "ObjectId",
+                    "resultOffset": offset,
+                    "resultRecordCount": 1000,
+                    "f": "json",
+                },
+                timeout=(10, 60),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if "error" in payload:
+                raise ValueError(f"PortWatch returned an error: {payload['error']}")
+            if "features" not in payload:
+                raise ValueError("PortWatch did not return the expected route data.")
+            batch = [feature["attributes"] for feature in payload["features"]]
+            rows.extend(batch)
+            if len(batch) < 1000:
+                break
+            offset += 1000
+    if not rows:
+        raise ValueError("PortWatch returned no shipping route data.")
+    return pd.DataFrame(rows)
+
+
+def route_weekly_averages(daily: pd.DataFrame) -> pd.DataFrame:
+    """Sum complete weeks per route, then average four weeks of ship counts."""
+    data = daily.copy()
+    data["date"] = pd.to_datetime(data["date"], errors="raise").dt.normalize()
+    data["n_dry_bulk"] = pd.to_numeric(data["n_dry_bulk"], errors="raise")
+    missing = set(ROUTES) - set(data["portid"])
+    if missing:
+        names = ", ".join(ROUTES[route] for route in sorted(missing))
+        raise ValueError(f"PortWatch data is missing these routes: {names}.")
+    if data["date"].isna().any() or data.duplicated(["date", "portid"]).any():
+        raise ValueError("PortWatch returned missing dates or duplicate route observations.")
+
+    # Use a shared coverage date so each route is compared over the same weeks.
+    last_day = data.groupby("portid")["date"].max().min()
+    last_sunday = last_day - pd.Timedelta(days=(last_day.weekday() + 1) % 7)
+    data = data[data["date"] <= last_sunday]
+    weekly = data.groupby(
+        [pd.Grouper(key="date", freq="W-SUN"), "portid"]
+    )["n_dry_bulk"].agg(["sum", "count"])
+    weekly.loc[weekly["count"] != 7, "sum"] = float("nan")
+    ships = weekly["sum"].unstack("portid").reindex(columns=list(ROUTES))
+    if ships.empty:
+        raise ValueError("No complete weeks of shipping route data are available.")
+    calendar = pd.date_range(ships.index.min(), last_sunday, freq="W-SUN")
+    average = ships.reindex(calendar).rolling(4, min_periods=4).mean()
+    valid = average.dropna(how="any")
+    if valid.empty:
+        raise ValueError("Four consecutive complete weeks of route data are needed.")
+    return average.loc[:valid.index[-1]]
+
+
+def download_coal_exports() -> pd.DataFrame:
+    """Download Hay Point daily exports in pages of 1,000 rows."""
+    rows, offset = [], 0
+    retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
+    with requests.Session() as session:
+        session.mount("https://", HTTPAdapter(max_retries=retry))
+        while True:
+            response = session.get(
+                URL,
+                params={
+                    "where": "portid='port458' AND year >= 2025",
+                    "outFields": "date,portid,export_dry_bulk",
+                    "orderByFields": "ObjectId",
+                    "resultOffset": offset,
+                    "resultRecordCount": 1000,
+                    "f": "json",
+                },
+                timeout=(10, 60),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if "error" in payload:
+                raise ValueError(f"PortWatch returned an error: {payload['error']}")
+            if "features" not in payload:
+                raise ValueError("PortWatch did not return the expected Hay Point data.")
+            batch = [feature["attributes"] for feature in payload["features"]]
+            rows.extend(batch)
+            if len(batch) < 1000:
+                break
+            offset += 1000
+    if not rows:
+        raise ValueError("PortWatch returned no Hay Point exports.")
+    return pd.DataFrame(rows)
+
+
+def coal_weekly_averages(daily: pd.DataFrame) -> pd.Series:
+    """Sum complete Monday–Sunday weeks and average four weeks, in Mt."""
+    data = daily.copy()
+    if data.empty or not data["portid"].eq("port458").all():
+        raise ValueError("Expected daily export data for Hay Point only.")
+    data["date"] = pd.to_datetime(data["date"], errors="raise").dt.normalize()
+    data["export_dry_bulk"] = pd.to_numeric(data["export_dry_bulk"], errors="raise")
+    if data["date"].isna().any() or data["date"].duplicated().any():
+        raise ValueError("PortWatch returned missing dates or duplicate Hay Point data.")
+    last_day = data["date"].max()
+    last_sunday = last_day - pd.Timedelta(days=(last_day.weekday() + 1) % 7)
+    data = data[data["date"] <= last_sunday]
+    weekly = (
+        data.set_index("date")["export_dry_bulk"]
+        .resample("W-SUN").agg(["sum", "count"])
+    )
+    weekly.loc[weekly["count"] != 7, "sum"] = float("nan")
+    average = (weekly["sum"] / 1_000_000).rolling(4, min_periods=4).mean()
+    valid = average.dropna()
+    if valid.empty:
+        raise ValueError("Four consecutive complete weeks of Hay Point data are needed.")
+    return average.loc[:valid.index[-1]]

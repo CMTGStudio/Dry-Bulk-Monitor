@@ -1,22 +1,38 @@
 kind = "web"
 previewPath = "/"
 title = "Dry Bulk Monitor"
-description = "A Python Streamlit dashboard comparing four-week average dry bulk exports from Pilbara and Brazil using public IMF PortWatch data."
+description = "Static Dry Bulk Monitor with a reproducible Python build, downloadable weekly data and the existing Streamlit app alongside it."
 version = "1.0.0"
 id = "artifacts/dry-bulk-monitor"
 router = "path"
 
 [[services]]
 name = "web"
-paths = ["/", "/_stcore"]
+paths = ["/"]
+localPort = 8000
+
+[services.development]
+run = "cd ../../site && python -m http.server $PORT --bind 0.0.0.0"
+
+[services.production]
+build = "cd ../.. && python build_site.py"
+run = "cd ../../site && python -m http.server $PORT --bind 0.0.0.0"
+
+[services.env]
+PORT = "8000"
+BASE_PATH = "/"
+
+[[services]]
+name = "streamlit"
+paths = ["/streamlit"]
 localPort = 18627
 
 [services.development]
-run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT"
+run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT --server.baseUrlPath streamlit"
 
 [services.production]
-run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT"
+run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT --server.baseUrlPath streamlit"
 
 [services.env]
 PORT = "18627"
-BASE_PATH = "/"
+BASE_PATH = "/streamlit"

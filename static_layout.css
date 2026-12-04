@@ -1,0 +1,37 @@
+/* Static-document equivalents of Streamlit's spacing and column containers.
+   Colours, fonts, cards, headings, links and ship marks come from dbm_style.py. */
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; line-height: 1.6; }
+.block-container { width: 100%; margin: 0 auto; }
+.dbm-static .dbm-h { margin-bottom: 0; }
+.dbm-grid { display: grid; gap: 32px; align-items: start; }
+.dbm-grid > * { min-width: 0; }
+.dbm-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dbm-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dbm-split { grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr); }
+.dbm-chart { min-width: 0; overflow: hidden; margin-top: 12px; }
+.dbm-chart .plotly-graph-div { width: 100%; }
+.dbm-static .dbm-note { margin-bottom: 14px; }
+.dbm-static .dbm-cap + .dbm-cap { margin-top: 12px; }
+.dbm-sources {
+  margin-top: 48px; border: 1px solid var(--hair);
+  background: var(--raised); border-radius: 0;
+}
+.dbm-sources summary {
+  cursor: pointer; padding: 14px 18px; color: var(--ink);
+  font-family: var(--display); font-size: 12px; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.dbm-sources summary:focus-visible { outline: 1px solid var(--hair); outline-offset: -2px; }
+.dbm-sources p { margin: 0; padding: 0 18px 14px; font-size: 14px; color: var(--ink-2); }
+.dbm-updated { flex-basis: 100%; font-size: 12px; }
+@media (max-width: 640px) {
+  .dbm-two, .dbm-three, .dbm-split { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .dbm-lock { gap: 10px; }
+  .dbm-top .dbm-word { font-size: 18px; letter-spacing: .02em; }
+  .dbm-static .dbm-card-l { text-overflow: clip; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

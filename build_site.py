@@ -1,0 +1,231 @@
+"""Build the static Dry Bulk Monitor: python build_site.py.
+
+Optionally pass --site-url with the eventual public URL to make social-preview
+image/canonical URLs absolute. No Streamlit server is used by this builder.
+"""
+
+import argparse
+from datetime import datetime, timezone
+from html import escape
+import json
+from pathlib import Path
+import shutil
+import tempfile
+from urllib.parse import urljoin, urlparse
+
+import dbm_style as ui
+from charts import comparison_chart
+from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_DEK, ROUTES_CAPTION
+from data import PORTS, reading
+from site_data import export_snapshot, load_measures
+from social_image import render_og
+
+ROOT = Path(__file__).resolve().parent
+
+
+def card(item, label=None):
+    latest, yoy, wow = reading(item.average)
+    return ui.card(label or item.label, latest, item.unit, yoy=yoy, wow=wow,
+                   decimals=item.decimals)
+
+
+def chart(item):
+    fig = comparison_chart(item.average, item.label)
+    ui.style_fig(fig, unit=item.unit, decimals=item.decimals)
+    fragment = fig.to_html(
+        include_plotlyjs="cdn", full_html=False, config=ui.PLOTLY_CONFIG,
+        div_id=f"chart-{item.key}", default_width="100%",
+    )
+    return (
+        f'<div class="dbm-chart" aria-label="{escape(item.label)} comparison chart">'
+        f'{fragment}</div><div class="dbm-note">Axis does not start at zero.</div>'
+    )
+
+
+def history_note(item):
+    if item.average.shift(52).tail(26).isna().any():
+        return ui.caption_html(
+            "Year-earlier comparisons are shown only where history is available."
+        )
+    return ""
+
+
+def sections_metadata(measures):
+    specs = [
+        ("iron-ore", "Iron ore", "pilbara", "Pilbara iron ore exports", IRON_DEK),
+        ("coal", "Steelmaking coal", "hay_point", "Hay Point coal exports",
+         f"Hay Point, Queensland, Australia · Data to {measures['hay_point'].average.index[-1]:%d %B %Y}"),
+        ("china", "China imports", "china", "China's dry bulk imports",
+         f"All dry bulk cargoes · Data to {measures['china'].average.index[-1]:%d %B %Y}"),
+        ("routes", "Shipping routes", "cape", "Cape of Good Hope transits",
+         f"Dry bulk ships per week · Data to {measures['cape'].average.index[-1]:%d %B %Y}"),
+    ]
+    result = []
+    for number, (anchor, kicker, key, subject, dek) in enumerate(specs, 1):
+        _, yoy, wow = reading(measures[key].average)
+        result.append({
+            "anchor": anchor, "number": number, "kicker": kicker,
+            "headline": ui.finding(subject, yoy, wow), "dek": dek,
+        })
+    return result
+
+
+def section(metadata):
+    return ui.section_html(
+        metadata["anchor"], metadata["number"], metadata["kicker"],
+        metadata["headline"], metadata["dek"],
+    )
+
+
+def page_body(measures, snapshot, generated_at):
+    parts = [ui.masthead_html(
+        measures["pilbara"].average.index[-1], CHAIN,
+        routes_to=measures["cape"].average.index[-1],
+    )]
+    parts.append(ui.glance_html([
+        card(measures[entry["key"]], entry["label"]) for entry in snapshot["at_a_glance"]
+    ]))
+    parts.append(section(snapshot["sections"][0]))
+    iron = []
+    for key in ["pilbara", "brazil"]:
+        item = measures[key]
+        ports = [name for name, region in PORTS.values() if region == item.label]
+        iron.append(
+            "<div>" + ui.cards_html([card(item)]) + chart(item)
+            + ui.caption_html(" · ".join(ports)) + history_note(item) + "</div>"
+        )
+    parts.append('<div class="dbm-grid dbm-two">' + "".join(iron) + "</div>")
+    daily_to = measures["pilbara"].daily_data_to
+    parts.append(ui.caption_html(
+        f"Daily data available through {daily_to:%d %B %Y}. "
+        "Incomplete weeks are excluded."
+    ))
+    for index, key, caption in [
+        (1, "hay_point", COAL_CAPTION), (2, "china", CHINA_CAPTION),
+    ]:
+        item = measures[key]
+        parts.extend([
+            section(snapshot["sections"][index]),
+            '<div class="dbm-grid dbm-split"><div>' + ui.cards_html([card(item)])
+            + "</div><div>" + chart(item) + "</div></div>",
+            ui.caption_html(caption), history_note(item),
+        ])
+    parts.append(section(snapshot["sections"][3]))
+    parts.append('<div class="dbm-grid dbm-three">' + "".join(
+        "<div>" + ui.cards_html([card(measures[key])]) + chart(measures[key])
+        + history_note(measures[key]) + "</div>" for key in ["cape", "suez", "panama"]
+    ) + "</div>")
+    parts.append(ui.caption_html(ROUTES_CAPTION))
+    # A static snapshot does not acquire the Streamlit app's cache/refresh cycle.
+    method = ui.METHOD.replace(
+        "Data refreshes every 12 hours from IMF PortWatch.",
+        "This static snapshot uses IMF PortWatch data. Rebuild the site to refresh it.",
+    )
+    parts.append(
+        '<details class="dbm-sources"><summary>Sources and method</summary>'
+        f"<p>{escape(FOOTER)}</p><p>{escape(method)}</p></details>"
+    )
+    parts.append(ui.footer_html(generated_at.strftime("%d %b %Y at %H:%M:%S UTC")))
+    return "\n".join(parts)
+
+
+def render_page(measures, snapshot, generated_at, site_url=None):
+    image_url = urljoin(site_url, "og.png") if site_url else "og.png"
+    title = escape(ui.BRAND["name"], quote=True)
+    description = escape(ui.BRAND["standfirst"], quote=True)
+    canonical = (
+        f'<link rel="canonical" href="{escape(site_url, quote=True)}">\n'
+        f'<meta property="og:url" content="{escape(site_url, quote=True)}">'
+    ) if site_url else ""
+    layout = (ROOT / "static_layout.css").read_text()
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content="{description}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:site_name" content="{title}">
+<meta property="og:description" content="{description}">
+<meta property="og:image" content="{escape(image_url, quote=True)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="Dry Bulk Monitor — Pilbara iron ore exports, this year and a year earlier">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{description}">
+<meta name="twitter:image" content="{escape(image_url, quote=True)}">
+<meta name="twitter:image:alt" content="Pilbara iron ore exports, four-week averages">
+<link rel="icon" type="image/png" href="{ui.FAVICON.name}">
+<link rel="alternate" type="application/json" title="Dry Bulk Monitor data" href="data.json">
+{canonical}
+{ui.stylesheet()}
+<style>{layout}</style>
+</head>
+<body>
+<main class="block-container dbm-static">
+{page_body(measures, snapshot, generated_at)}
+</main>
+</body>
+</html>
+"""
+
+
+def build(output=ROOT / "site", site_url=None):
+    if site_url:
+        parsed = urlparse(site_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("--site-url must be a complete http(s) public website URL.")
+        site_url = site_url.rstrip("/") + "/"
+    measures = load_measures()
+    generated_at = datetime.now(timezone.utc).replace(microsecond=0)
+    snapshot = export_snapshot(measures, generated_at)
+    snapshot["sections"] = sections_metadata(measures)
+    snapshot["context_figures"] = {
+        "china_customs_comparison_month": "2026-10",
+        "portwatch_china_dry_bulk_year_on_year_pct_approx": -9,
+        "customs_iron_ore_year_on_year_pct": -5.1,
+        "customs_coal_year_on_year_pct": -5.5,
+        "portwatch_volume_understatement_pct_range": [10, 15],
+    }
+    snapshot["public_site_url"] = site_url
+    page = render_page(measures, snapshot, generated_at, site_url)
+    encoded = json.dumps(snapshot, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    # Do not replace a working build until downloads, HTML, JSON and image succeed.
+    work = ROOT / ".local"
+    work.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="static-build-", dir=work) as temporary:
+        staging = Path(temporary)
+        (staging / "index.html").write_text(page, encoding="utf-8")
+        (staging / "data.json").write_text(encoded, encoding="utf-8")
+        render_og(measures["pilbara"].average, staging / "og.png")
+        for favicon in sorted(ui.FAVICON.parent.rglob("*.png")):
+            if "favicon" in favicon.name.lower() or "apple-touch" in favicon.name.lower():
+                shutil.copy2(favicon, staging / favicon.name)
+        if not (staging / ui.FAVICON.name).is_file():
+            raise FileNotFoundError(f"Missing favicon: {ui.FAVICON}")
+        output = Path(output)
+        output.mkdir(parents=True, exist_ok=True)
+        for path in staging.iterdir():
+            shutil.copy2(path, output / path.name)
+    print(f"Built {output / 'index.html'}")
+    print(f"Saved {output / 'data.json'} and 1200×630 {output / 'og.png'}")
+    print(f"Updated {generated_at:%d %b %Y at %H:%M:%S UTC}")
+    if not site_url:
+        print("Hosting tip: pass --site-url PUBLIC_URL to emit absolute social-preview image URLs.")
+    return snapshot
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "site")
+    parser.add_argument("--site-url", help="Final public base URL, including any subdirectory.")
+    args = parser.parse_args()
+    build(args.output, args.site_url)
+
+
+if __name__ == "__main__":
+    main()
