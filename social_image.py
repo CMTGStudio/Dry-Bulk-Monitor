@@ -74,7 +74,7 @@ def render_og(average, destination):
         fig.text(.055, .065,
                  f"Million tonnes per week · Four-week averages · Data to {average.index[-1]:%d %b %Y}",
                  fontproperties=font, fontsize=11, color=brand["muted"])
-        fig.text(.95, .065, f"Analysis by {brand['author']}", ha="right",
+        fig.text(.95, .065, f"Market intel by {brand['author']}", ha="right",
                  fontproperties=font, fontsize=11, color=brand["muted"])
         fig.savefig(destination, dpi=100, facecolor=brand["paper"])
     finally:

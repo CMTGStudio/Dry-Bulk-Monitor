@@ -8,7 +8,8 @@ import streamlit as st
 import dbm_style as ui
 import data as monitor_data
 from charts import comparison_chart
-from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_DEK, ROUTES_CAPTION
+from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION, IRON_DEK, ROUTES_CAPTION
+from market_view import load_market_view
 from data import (
     PORTS, ROUTES, china_weekly_averages, percent_change, reading,
     route_weekly_averages, weekly_averages, weekly_comparison,
@@ -165,6 +166,10 @@ def main() -> None:
     except (requests.RequestException, ValueError, KeyError, TypeError):
         routes_to = None  # The routes section displays its own error and retry control.
     ui.masthead(latest, CHAIN, routes_to=routes_to)
+    try:
+        ui.market_view(load_market_view())
+    except ValueError as error:
+        st.error(f"Unable to load market_view.json: {error}")
     with st.spinner("Preparing this week's readings…"):
         ui.glance(glance_cards(average))
     _, yoy, wow = reading(average["Pilbara"])
@@ -176,6 +181,7 @@ def main() -> None:
     for column, group in zip(st.columns(2), ["Pilbara", "Brazil"]):
         with column:
             show_group(group, average[group])
+    ui.caption(IRON_CAPTION)
     ui.caption(
         f"Daily data available through {last_day:%d %B %Y}. "
         "Incomplete weeks are excluded. Downloads are cached for 12 hours."

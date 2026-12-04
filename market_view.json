@@ -1,0 +1,13 @@
+{
+  "week_of": "2026-12-07",
+  "view": [
+    "Placeholder: add this week’s market view here.",
+    "Placeholder: note the main cargo-flow or route development.",
+    "Placeholder: add the freight implication. Rates below are placeholders, not live quotes."
+  ],
+  "rates": [
+    {"label": "Capesize 5TC", "value": 0, "unit": "$/day", "change_pct": 0},
+    {"label": "Panamax 5TC", "value": 0, "unit": "$/day", "change_pct": 0},
+    {"label": "Supramax 10TC", "value": 0, "unit": "$/day", "change_pct": 0}
+  ]
+}

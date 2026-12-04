@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-04T22:03:18Z",
+  "updated_at_utc": "2026-12-04T23:37:55Z",
   "dates": {
     "issue_iso_week": 47,
     "ports_week_ending": "2026-11-22",
@@ -9878,6 +9878,34 @@
         }
       ]
     }
+  },
+  "market_view": {
+    "week_of": "2026-12-07",
+    "view": [
+      "Placeholder: add this week’s market view here.",
+      "Placeholder: note the main cargo-flow or route development.",
+      "Placeholder: add the freight implication. Rates below are placeholders, not live quotes."
+    ],
+    "rates": [
+      {
+        "label": "Capesize 5TC",
+        "value": 0,
+        "unit": "$/day",
+        "change_pct": 0
+      },
+      {
+        "label": "Panamax 5TC",
+        "value": 0,
+        "unit": "$/day",
+        "change_pct": 0
+      },
+      {
+        "label": "Supramax 10TC",
+        "value": 0,
+        "unit": "$/day",
+        "change_pct": 0
+      }
+    ]
   },
   "sections": [
     {

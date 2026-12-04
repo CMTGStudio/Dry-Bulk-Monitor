@@ -9,6 +9,8 @@ To change the look later, edit BRAND below. Nothing else needs to change.
 """
 
 import math
+from datetime import date
+from html import escape
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -18,8 +20,9 @@ BRAND = {
     "name": "Dry Cargo Ledger",
     "tagline": "Dry bulk shipping, on the record.",
     "standfirst": (
-        "Weekly port and route data on the dry bulk market, following the "
-        "steel chain from mine to mill to the sea lanes in between."
+        "Weekly dry bulk market intel: cargo flows out of the "
+        "main load ports, arrivals into China, the routes in between, and what it "
+        "means for freight."
     ),
     "author": "Adam Gormley",
     # Colours (taken from a bulk carrier's hull: black topsides, a pale
@@ -117,6 +120,23 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
   text-transform:uppercase; color:var(--ink); line-height:1; }}
 .dbm-tagline {{ font-family:var(--text); font-size:12px; line-height:1.4;
   font-weight:400; color:var(--muted); margin-top:7px; }}
+.dbm-market-view {{ margin:28px 0 30px; padding:18px; border:1px solid var(--hair);
+  background:var(--wash); }}
+.dbm-market-view .dbm-market-title {{ font-family:var(--display); font-size:16px;
+  font-weight:600; line-height:1.4; color:var(--ink); margin:0 0 12px; padding:0; }}
+.dbm-market-view ul {{ margin:0 0 16px; padding-left:20px; color:var(--ink-2);
+  font-size:14px; line-height:1.55; }}
+.dbm-market-view li + li {{ margin-top:6px; }}
+.dbm-market-rates {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }}
+.dbm-market-rates .dbm-card-v {{ font-size:26px; }}
+.dbm-market-rates .dbm-card-v small, .dbm-market-rates .dbm-card-d {{ font-size:12px; }}
+.dbm-market-source {{ color:var(--muted); font-size:11px; margin-top:12px; }}
+@media (max-width:640px) {{
+  .dbm-market-view {{ padding:14px; }}
+  .dbm-market-rates {{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }}
+  .dbm-market-rates .dbm-card:last-child:nth-child(odd) {{ grid-column:1 / -1; }}
+  .dbm-market-rates .dbm-card {{ padding:12px; }}
+}}
 .dbm-issue {{ font-family:var(--display); font-weight:600; font-size:12px; letter-spacing:.1em;
   text-transform:uppercase; color:var(--ink-2); }}
 .dbm-issue b {{ color:var(--ore); font-weight:700; }}
@@ -240,13 +260,44 @@ def masthead_html(data_to, chain=None, routes_to=None):
 </div>
 <div class="dbm-rule"></div><div class="dbm-rule-thin"></div>
 <div class="dbm-stand"><div class="dbm-stand-p">{b['standfirst']}</div>
-<div class="dbm-by">Analysis by <b><a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a></b></div></div>
+<div class="dbm-by">Market intel by <b><a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a></b></div></div>
 {links}
 """
 
 
 def masthead(data_to, chain=None, routes_to=None):
     _html(masthead_html(data_to, chain, routes_to))
+
+
+def market_view_html(view):
+    if not view or not view.get("view"):
+        return ""
+    week = date.fromisoformat(view["week_of"])
+    bullets = "".join(f"<li>{escape(line)}</li>" for line in view["view"])
+    rates = []
+    for rate in view["rates"]:
+        change = rate["change_pct"]
+        arrow = "▲" if change >= 0 else "▼"
+        rates.append(
+            f'<div class="dbm-card"><div class="dbm-card-l">{escape(rate["label"])}</div>'
+            f'<div class="dbm-card-v">{rate["value"]:,.0f}<small>{escape(rate["unit"])}</small></div>'
+            f'<div class="dbm-card-d">{arrow} {abs(change):.1f}% <span>w/w</span></div></div>'
+        )
+    rate_markup = (
+        '<div class="dbm-market-rates">' + "".join(rates) + "</div>"
+        '<div class="dbm-market-source">Rates: Baltic Exchange indices as publicly reported.</div>'
+    ) if rates else ""
+    return (
+        '<aside class="dbm-market-view" aria-labelledby="market-view-title">'
+        f'<h2 class="dbm-market-title" id="market-view-title">Market view · week of {week.day} {week:%b %Y}</h2>'
+        f"<ul>{bullets}</ul>{rate_markup}</aside>"
+    )
+
+
+def market_view(view):
+    markup = market_view_html(view)
+    if markup:
+        _html(markup)
 
 
 # ---------------------------------------------------------------------------
@@ -445,7 +496,7 @@ def footer_html(updated_at=None):
     return f"""
 <div class="dbm-foot">
 <div class="dbm-lock">{_mark_svg(18)}<span class="dbm-word">{b['name']}</span></div>
-<div>Analysis by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform</div>
+<div>Weekly market intel by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform</div>
 {updated}
 </div>
 """

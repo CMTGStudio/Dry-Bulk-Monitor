@@ -15,10 +15,11 @@ from urllib.parse import urljoin, urlparse
 
 import dbm_style as ui
 from charts import comparison_chart
-from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_DEK, ROUTES_CAPTION
+from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION, IRON_DEK, ROUTES_CAPTION
 from data import PORTS, reading
 from site_data import export_snapshot, load_measures
 from social_image import render_og
+from market_view import load_market_view
 
 SITE_URL = "https://drycargoledger.vercel.app"
 ROOT = Path(__file__).resolve().parent
@@ -95,6 +96,7 @@ def page_body(measures, snapshot, generated_at):
         measures["pilbara"].average.index[-1], CHAIN,
         routes_to=measures["cape"].average.index[-1],
     )]
+    parts.append(ui.market_view_html(snapshot.get("market_view")))
     parts.append(ui.glance_html([
         card(measures[entry["key"]], entry["label"]) for entry in snapshot["at_a_glance"]
     ]))
@@ -108,6 +110,7 @@ def page_body(measures, snapshot, generated_at):
             + ui.caption_html(" · ".join(ports)) + history_note(item) + "</div>"
         )
     parts.append('<div class="dbm-grid dbm-two">' + "".join(iron) + "</div>")
+    parts.append(ui.caption_html(IRON_CAPTION))
     daily_to = measures["pilbara"].daily_data_to
     parts.append(ui.caption_html(
         f"Daily data available through {daily_to:%d %B %Y}. "
@@ -201,9 +204,11 @@ def build(output=ROOT / "site", site_url=None):
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("--site-url must be a complete http(s) public website URL.")
         site_url = site_url.rstrip("/") + "/"
+    market_view = load_market_view()
     measures = load_measures()
     generated_at = datetime.now(timezone.utc).replace(microsecond=0)
     snapshot = export_snapshot(measures, generated_at)
+    snapshot["market_view"] = market_view
     snapshot["sections"] = sections_metadata(measures)
     snapshot["context_figures"] = {
         "china_customs_comparison_month": "2026-10",

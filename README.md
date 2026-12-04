@@ -46,6 +46,13 @@ and all seven measures under `series`. Each measure contains:
 Both versions import the **same** fetching/calculation functions from `data.py`;
 the Streamlit adapters retain their 12-hour cache.
 
+### Edit the weekly market view
+
+Edit `market_view.json` to set `week_of`, the bullet-point `view`, and the three
+hand-entered freight `rates`, then run `python build_site.py`. The initial copy
+and zero rates are placeholders, not live quotes. Remove the file or set
+`"view": []` to hide the entire box. Rates are also exported in `site/data.json`.
+
 ## Run
 
 ```bash

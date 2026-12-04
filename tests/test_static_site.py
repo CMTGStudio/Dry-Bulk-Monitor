@@ -153,6 +153,23 @@ class StaticSiteTests(unittest.TestCase):
             self.assertIn("noopener", link["rel"])
         self.assertIn("Updated 04 Dec 2026 at 12:30:00 UTC", self.html)
         self.assertIn("<details", self.html)
+        self.assertIn("Weekly market intel by ", self.html)
+        self.assertNotIn("Analysis", self.html)
+
+    def test_market_view_is_between_the_masthead_and_at_a_glance(self):
+        snapshot = dict(self.snapshot, market_view={
+            "week_of": "2026-12-07", "view": ["Weekly broker commentary."], "rates": [],
+        })
+        html = render_page(self.measures, snapshot, self.updated)
+        self.assertLess(html.index('class="dbm-chain"'), html.index('<aside class="dbm-market-view"'))
+        self.assertLess(
+            html.index('<aside class="dbm-market-view"'),
+            html.index('class="dbm-eyebrow"'),
+        )
+        snapshot["market_view"]["view"] = []
+        hidden = render_page(self.measures, snapshot, self.updated)
+        self.assertNotIn('<aside class="dbm-market-view"', hidden)
+        self.assertNotIn('<aside class="dbm-market-view"', self.html)
 
     def test_export_is_strict_json_with_full_history_and_exact_baselines(self):
         exported = json.loads(json.dumps(self.snapshot, allow_nan=False))

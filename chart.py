@@ -35,7 +35,7 @@ fig.suptitle(f"Pilbara iron ore exports slip in November (week to {latest:%d %b 
              fontsize=16, fontweight="bold")
 fig.text(0.01, 0.01, "Source: IMF PortWatch, UN Global Platform (estimated dry bulk exports). "
          "Pilbara: Port Hedland, Dampier, Port Walcott. Brazil: Tubarao, Itaqui, Itaguai. "
-         "Analysis: Adam Gormley", fontsize=8.5, color="#555555")
+         "Market intel: Adam Gormley", fontsize=8.5, color="#555555")
 fig.tight_layout(rect=[0, 0.04, 1, 0.95])
 fig.savefig("chart.png")
 print("Saved chart.png")

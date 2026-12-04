@@ -1,0 +1,95 @@
+"""Manual market commentary is optional, validated and safely rendered."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import dbm_style as ui
+from market_view import load_market_view
+
+
+class MarketViewTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.path = Path(self.temporary.name) / "market_view.json"
+        self.content = {
+            "week_of": "2026-12-07",
+            "view": ["Cargo demand is firmer.", "Longer voyages absorb ships."],
+            "rates": [
+                {"label": "Capesize 5TC", "value": 34000, "unit": "$/day", "change_pct": 2.4},
+                {"label": "Panamax 5TC", "value": 15000, "unit": "$/day", "change_pct": -1.2},
+                {"label": "Supramax 10TC", "value": 12000, "unit": "$/day", "change_pct": 0},
+            ],
+        }
+
+    def write(self):
+        self.path.write_text(json.dumps(self.content))
+
+    def test_missing_file_hides_the_box(self):
+        self.assertIsNone(load_market_view(self.path))
+        self.assertEqual(ui.market_view_html(None), "")
+
+    def test_empty_and_blank_views_hide_the_whole_box(self):
+        for lines in [[], ["", "  "]]:
+            self.content["view"] = lines
+            self.write()
+            self.assertIsNone(load_market_view(self.path))
+        self.assertEqual(ui.market_view_html({"view": []}), "")
+
+    def test_renders_bullets_rates_units_changes_and_source(self):
+        self.write()
+        html = ui.market_view_html(load_market_view(self.path))
+        self.assertIn("Market view · week of 7 Dec 2026", html)
+        self.assertEqual(html.count("<li>"), 2)
+        self.assertEqual(html.count('class="dbm-card"'), 3)
+        for text in ["34,000", "15,000", "12,000", "$/day", "▲ 2.4%", "▼ 1.2%", "w/w"]:
+            self.assertIn(text, html)
+        self.assertIn("Rates: Baltic Exchange indices as publicly reported.", html)
+
+    def test_manual_edits_are_read_without_stale_caching(self):
+        self.write()
+        self.assertEqual(load_market_view(self.path)["rates"][0]["value"], 34000)
+        self.content["rates"][0]["value"] = 35000
+        self.write()
+        self.assertEqual(load_market_view(self.path)["rates"][0]["value"], 35000)
+
+    def test_commentary_and_rate_labels_are_escaped(self):
+        self.content["view"] = ["<script>alert(1)</script>"]
+        self.content["rates"][0]["label"] = "<b>Capesize</b>"
+        self.write()
+        html = ui.market_view_html(load_market_view(self.path))
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn("&lt;b&gt;Capesize&lt;/b&gt;", html)
+
+    def test_invalid_json_is_reported_instead_of_silently_hidden(self):
+        self.path.write_text("{broken")
+        with self.assertRaisesRegex(ValueError, "Invalid market_view.json"):
+            load_market_view(self.path)
+
+    def test_invalid_dates_and_view_types_are_reported(self):
+        self.content["week_of"] = "not a date"
+        self.write()
+        with self.assertRaisesRegex(ValueError, "week_of"):
+            load_market_view(self.path)
+        self.content["view"] = "not a list"
+        self.write()
+        with self.assertRaisesRegex(ValueError, "list of text"):
+            load_market_view(self.path)
+
+    def test_invalid_rates_cannot_be_presented_as_real_numbers(self):
+        for field in ("value", "change_pct"):
+            for value in ("unknown", None, True, float("nan"), float("inf")):
+                with self.subTest(field=field, value=value):
+                    original = self.content["rates"][0][field]
+                    self.content["rates"][0][field] = value
+                    self.write()
+                    with self.assertRaisesRegex(ValueError, "finite number"):
+                        load_market_view(self.path)
+                    self.content["rates"][0][field] = original
+
+
+if __name__ == "__main__":
+    unittest.main()
