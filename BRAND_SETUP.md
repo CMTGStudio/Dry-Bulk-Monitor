@@ -1,4 +1,4 @@
-# Dry Bulk Monitor: brand files for Replit
+# Dry Cargo Ledger: brand files for Replit
 
 ## What goes where
 
@@ -7,9 +7,9 @@ Upload everything into the root of your Replit project, keeping the folders:
 ```
 dbm_style.py                 all the styling (colours, fonts, header, cards, charts, footer)
 .streamlit/config.toml       Streamlit theme colours
-assets/brand/dbm-favicon.png the browser tab icon (DBM)
+assets/brand/dcl-favicon.png the browser tab icon (DCL)
 assets/brand/logos/          ship icon and lockups, normal and reversed (SVG)
-assets/brand/favicons/       DBM favicon at 16, 32, 180 and 512px (PNG + SVG)
+assets/brand/favicons/       DCL favicon at 16, 32, 180 and 512px (PNG + SVG)
 ```
 
 `.streamlit` starts with a dot, so Replit may hide it. If it won't upload, create a

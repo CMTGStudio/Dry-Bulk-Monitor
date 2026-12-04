@@ -1,4 +1,4 @@
-# Dry Bulk Monitor
+# Dry Cargo Ledger
 
 A weekly dry bulk dashboard covering iron ore, steelmaking coal, China imports,
 and shipping routes, using the public IMF PortWatch API. Available as a static

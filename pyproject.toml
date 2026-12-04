@@ -1,7 +1,7 @@
 [project]
 name = "dry-bulk-monitor"
 version = "0.1.0"
-description = "Dry Bulk Monitor Python project."
+description = "Dry Cargo Ledger Python project."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

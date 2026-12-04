@@ -1,4 +1,4 @@
-# Dry Bulk Monitor - Step 3: the chart
+# Dry Cargo Ledger - Step 3: the chart
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")

@@ -1,4 +1,4 @@
-# Dry Bulk Monitor
+# Dry Cargo Ledger
 
 A static dashboard and preserved Python Streamlit app covering dry bulk exports,
 China imports and shipping routes using IMF PortWatch.

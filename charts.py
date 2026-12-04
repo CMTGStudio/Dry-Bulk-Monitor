@@ -29,7 +29,7 @@ def comparison_chart(average: pd.Series, label: str) -> go.Figure:
             f"date={date:%Y-%m-%d} value={series.loc[date]:.6f}"
         )
     print(
-        f"[Dry Bulk Monitor] {label} | This year: {endpoint(recent)} | "
+        f"[Dry Cargo Ledger] {label} | This year: {endpoint(recent)} | "
         f"A year earlier (plotted date): {endpoint(prior)}",
         flush=True,
     )

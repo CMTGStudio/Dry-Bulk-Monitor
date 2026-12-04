@@ -5,13 +5,16 @@ from dataclasses import replace
 from html import unescape
 from html.parser import HTMLParser
 import json
+from pathlib import Path
 import re
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 
 import dbm_style as ui
-from build_site import render_page, sections_metadata
+from build_site import FAVICONS, build, render_page, sections_metadata
 from site_data import Measure, export_snapshot, weekly_totals
 
 
@@ -63,12 +66,45 @@ class StaticSiteTests(unittest.TestCase):
             attrs.get("property", attrs.get("name")): attrs.get("content")
             for tag, attrs in self.document.tags if tag == "meta"
         }
-        self.assertEqual(meta["og:title"], "Dry Bulk Monitor")
+        self.assertEqual(meta["og:title"], "Dry Cargo Ledger")
+        self.assertEqual(meta["og:site_name"], "Dry Cargo Ledger")
+        self.assertEqual(meta["twitter:title"], "Dry Cargo Ledger")
         self.assertEqual(meta["og:image"], "https://example.com/monitor/og.png")
         self.assertEqual(meta["twitter:image"], meta["og:image"])
         self.assertEqual(meta["og:image:width"], "1200")
         self.assertEqual(meta["og:image:height"], "630")
         self.assertEqual(meta["twitter:card"], "summary_large_image")
+
+    def test_new_brand_and_all_four_favicon_sizes_are_in_the_page(self):
+        self.assertIn("<title>Dry Cargo Ledger</title>", self.html)
+        self.assertEqual(self.html.count('class="dbm-word">Dry Cargo Ledger</span>'), 2)
+        self.assertNotIn("Dry Bulk Monitor", self.html)
+        self.assertNotIn("dbm-favicon", self.html)
+        icons = {
+            attrs["sizes"]: attrs["href"]
+            for tag, attrs in self.document.tags
+            if tag == "link" and "icon" in attrs.get("rel", "")
+        }
+        self.assertEqual(icons, {
+            f"{size}x{size}": f"dcl-favicon-{size}.png"
+            for size in (16, 32, 180, 512)
+        })
+
+    def test_build_copies_new_icons_and_removes_only_obsolete_favicons(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output / "dbm-favicon.png").write_bytes(b"old icon")
+            (output / "dbm-favicon-dbm-32.png").write_bytes(b"old icon")
+            (output / "keep.txt").write_text("Keep unrelated files.")
+            with patch("build_site.load_measures", return_value=self.measures), patch(
+                "build_site.render_og",
+                side_effect=lambda average, destination: destination.write_bytes(b"test image"),
+            ):
+                build(output)
+            self.assertFalse(list(output.glob("dbm-favicon*")))
+            self.assertEqual((output / "keep.txt").read_text(), "Keep unrelated files.")
+            for favicon in FAVICONS:
+                self.assertEqual((output / favicon.name).read_bytes(), favicon.read_bytes())
 
     def test_both_author_links_open_in_new_tabs_and_footer_is_utc(self):
         links = [

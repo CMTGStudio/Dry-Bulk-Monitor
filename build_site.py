@@ -1,4 +1,4 @@
-"""Build the static Dry Bulk Monitor: python build_site.py.
+"""Build the static Dry Cargo Ledger: python build_site.py.
 
 Optionally pass --site-url with the eventual public URL to make social-preview
 image/canonical URLs absolute. No Streamlit server is used by this builder.
@@ -21,6 +21,10 @@ from site_data import export_snapshot, load_measures
 from social_image import render_og
 
 ROOT = Path(__file__).resolve().parent
+FAVICONS = tuple(
+    ROOT / "assets" / "brand" / "favicons" / f"dcl-favicon-{size}.png"
+    for size in (16, 32, 180, 512)
+)
 
 
 def card(item, label=None):
@@ -161,14 +165,17 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/png">
-<meta property="og:image:alt" content="Dry Bulk Monitor — Pilbara iron ore exports, this year and a year earlier">
+<meta property="og:image:alt" content="Dry Cargo Ledger — Pilbara iron ore exports, this year and a year earlier">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{description}">
 <meta name="twitter:image" content="{escape(image_url, quote=True)}">
 <meta name="twitter:image:alt" content="Pilbara iron ore exports, four-week averages">
-<link rel="icon" type="image/png" href="{ui.FAVICON.name}">
-<link rel="alternate" type="application/json" title="Dry Bulk Monitor data" href="data.json">
+<link rel="icon" type="image/png" sizes="16x16" href="dcl-favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="dcl-favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="dcl-favicon-180.png">
+<link rel="icon" type="image/png" sizes="512x512" href="dcl-favicon-512.png">
+<link rel="alternate" type="application/json" title="Dry Cargo Ledger data" href="data.json">
 {canonical}
 {ui.stylesheet()}
 <style>{layout}</style>
@@ -210,15 +217,15 @@ def build(output=ROOT / "site", site_url=None):
         (staging / "index.html").write_text(page, encoding="utf-8")
         (staging / "data.json").write_text(encoded, encoding="utf-8")
         render_og(measures["pilbara"].average, staging / "og.png")
-        for favicon in sorted(ui.FAVICON.parent.rglob("*.png")):
-            if "favicon" in favicon.name.lower() or "apple-touch" in favicon.name.lower():
-                shutil.copy2(favicon, staging / favicon.name)
-        if not (staging / ui.FAVICON.name).is_file():
-            raise FileNotFoundError(f"Missing favicon: {ui.FAVICON}")
+        for favicon in FAVICONS:
+            shutil.copy2(favicon, staging / favicon.name)
         output = Path(output)
         output.mkdir(parents=True, exist_ok=True)
         for path in staging.iterdir():
             shutil.copy2(path, output / path.name)
+        for obsolete in output.glob("dbm-favicon*"):
+            if obsolete.is_file():
+                obsolete.unlink()
     print(f"Built {output / 'index.html'}")
     print(f"Saved {output / 'data.json'} and 1200×630 {output / 'og.png'}")
     print(f"Updated {generated_at:%d %b %Y at %H:%M:%S UTC}")

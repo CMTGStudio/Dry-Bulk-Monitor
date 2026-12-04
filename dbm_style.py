@@ -1,5 +1,5 @@
 """
-Dry Bulk Monitor: brand and presentation helpers.
+Dry Cargo Ledger: brand and presentation helpers.
 
 Everything visual lives here: colours, fonts, the masthead, cards, chart
 styling and the footer. app.py keeps all the data fetching and calculations
@@ -15,7 +15,7 @@ from pathlib import Path
 # 1. BRAND SETTINGS: the one place to change colours, fonts and names
 # ---------------------------------------------------------------------------
 BRAND = {
-    "name": "Dry Bulk Monitor",
+    "name": "Dry Cargo Ledger",
     "tagline": "The steel chain, measured weekly",
     "standfirst": (
         "Weekly port and route data on the dry bulk market, following the "
@@ -45,7 +45,7 @@ _FONTS_URL = (
 
 
 def _mark_svg(size=34):
-    """The DBM icon: a gearless Capesize bulk carrier in side profile. Bow left,
+    """The DCL icon: a gearless Capesize bulk carrier in side profile. Bow left,
     five hatch covers, accommodation block and funnel aft, red-oxide paint
     below the waterline. size is the drawn height in px; the ship is about 2.6x as wide."""
     b = BRAND
@@ -66,7 +66,7 @@ def _mark_svg(size=34):
     )
 
 
-FAVICON = Path(__file__).parent / "assets" / "brand" / "dbm-favicon.png"
+FAVICON = Path(__file__).parent / "assets" / "brand" / "dcl-favicon.png"
 
 
 def page_config():
