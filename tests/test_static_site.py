@@ -90,6 +90,18 @@ class StaticSiteTests(unittest.TestCase):
             for size in (16, 32, 180, 512)
         })
 
+    def test_default_social_urls_use_the_public_site(self):
+        html = render_page(self.measures, self.snapshot, self.updated)
+        document = Document()
+        document.feed(html)
+        meta = {
+            attrs.get("property", attrs.get("name")): attrs.get("content")
+            for tag, attrs in document.tags if tag == "meta"
+        }
+        self.assertEqual(meta["og:url"], "https://drycargoledger.vercel.app/")
+        self.assertEqual(meta["og:image"], "https://drycargoledger.vercel.app/og.png")
+        self.assertEqual(meta["twitter:image"], meta["og:image"])
+
     def test_build_copies_new_icons_and_removes_only_obsolete_favicons(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)

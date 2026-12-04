@@ -20,6 +20,7 @@ from data import PORTS, reading
 from site_data import export_snapshot, load_measures
 from social_image import render_og
 
+SITE_URL = "https://drycargoledger.vercel.app"
 ROOT = Path(__file__).resolve().parent
 FAVICONS = tuple(
     ROOT / "assets" / "brand" / "favicons" / f"dcl-favicon-{size}.png"
@@ -142,7 +143,8 @@ def page_body(measures, snapshot, generated_at):
 
 
 def render_page(measures, snapshot, generated_at, site_url=None):
-    image_url = urljoin(site_url, "og.png") if site_url else "og.png"
+    site_url = (site_url or SITE_URL).rstrip("/") + "/"
+    image_url = urljoin(site_url, "og.png")
     title = escape(ui.BRAND["name"], quote=True)
     description = escape(ui.BRAND["standfirst"], quote=True)
     canonical = (
@@ -190,6 +192,7 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 
 
 def build(output=ROOT / "site", site_url=None):
+    site_url = site_url or SITE_URL
     if site_url:
         parsed = urlparse(site_url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:

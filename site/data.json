@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-04T21:13:41Z",
+  "updated_at_utc": "2026-12-04T21:23:24Z",
   "dates": {
     "issue_iso_week": 47,
     "ports_week_ending": "2026-11-22",
@@ -9919,5 +9919,5 @@
       15
     ]
   },
-  "public_site_url": null
+  "public_site_url": "https://drycargoledger.vercel.app/"
 }
