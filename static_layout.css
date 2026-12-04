@@ -12,7 +12,7 @@ body { margin: 0; line-height: 1.6; }
 .dbm-split { grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr); }
 .dbm-chart { min-width: 0; overflow: hidden; margin-top: 12px; }
 .dbm-chart .plotly-graph-div { width: 100%; }
-.dbm-static .dbm-note { margin-bottom: 14px; }
+.dbm-static .dbm-note { margin: 8px 0 14px; }
 .dbm-static .dbm-cap + .dbm-cap { margin-top: 12px; }
 .dbm-sources {
   margin-top: 48px; border: 1px solid var(--hair);
@@ -31,6 +31,15 @@ body { margin: 0; line-height: 1.6; }
   .dbm-lock { gap: 10px; }
   .dbm-top .dbm-word { font-size: 18px; letter-spacing: .02em; }
   .dbm-static .dbm-card-l { text-overflow: clip; white-space: normal; }
+  .dbm-static .dbm-cards.fit { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dbm-static .dbm-cards.fit .dbm-card { padding: 12px; }
+  .dbm-static .dbm-cards.fit .dbm-card-v { font-size: 26px; }
+  .dbm-static .dbm-cards.fit .dbm-card-v small { font-size: 12px; }
+  .dbm-static .dbm-cards.fit .dbm-card-d { font-size: 12px; }
+  .dbm-static .dbm-chain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .dbm-static .dbm-chain a + a::before { content: none; display: none; }
+  .dbm-static .dbm-issue-desktop { display: none; }
+  .dbm-static .dbm-issue-mobile { display: inline; font-size: 11.5px; letter-spacing: .03em; text-transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

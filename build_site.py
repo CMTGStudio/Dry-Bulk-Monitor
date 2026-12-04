@@ -51,14 +51,22 @@ def history_note(item):
 
 
 def sections_metadata(measures):
+    # Choose the finding's subject; all route data and percentage calculations
+    # remain unchanged. Unavailable comparisons must not outrank real values.
+    route_changes = {key: reading(measures[key].average)[1] for key in ["cape", "suez", "panama"]}
+    route_key = max(
+        route_changes,
+        key=lambda key: abs(route_changes[key]) if route_changes[key] is not None else -1,
+    )
+    route = measures[route_key]
     specs = [
         ("iron-ore", "Iron ore", "pilbara", "Pilbara iron ore exports", IRON_DEK),
         ("coal", "Steelmaking coal", "hay_point", "Hay Point coal exports",
          f"Hay Point, Queensland, Australia · Data to {measures['hay_point'].average.index[-1]:%d %B %Y}"),
         ("china", "China imports", "china", "China's dry bulk imports",
          f"All dry bulk cargoes · Data to {measures['china'].average.index[-1]:%d %B %Y}"),
-        ("routes", "Shipping routes", "cape", "Cape of Good Hope transits",
-         f"Dry bulk ships per week · Data to {measures['cape'].average.index[-1]:%d %B %Y}"),
+        ("routes", "Shipping routes", route_key, f"{route.label} transits",
+         f"Dry bulk ships per week · Data to {route.average.index[-1]:%d %B %Y}"),
     ]
     result = []
     for number, (anchor, kicker, key, subject, dek) in enumerate(specs, 1):

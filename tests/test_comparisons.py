@@ -57,6 +57,30 @@ class WeeklyComparisonTests(unittest.TestCase):
         _, yoy, _ = reading(self.series.tail(26))
         self.assertIsNone(yoy)
 
+    def test_touch_controls_keep_hover_without_zoom_or_pan(self):
+        figure = comparison_chart(self.series, "Test weekly series")
+        original = [(list(trace.x), list(trace.y)) for trace in figure.data]
+        ui.style_fig(figure)
+        self.assertIs(figure.layout.dragmode, False)
+        self.assertTrue(figure.layout.xaxis.fixedrange)
+        self.assertTrue(figure.layout.yaxis.fixedrange)
+        self.assertEqual(figure.layout.hovermode, "x unified")
+        self.assertEqual(ui.PLOTLY_CONFIG, {
+            "scrollZoom": False, "doubleClick": False,
+            "displayModeBar": False, "responsive": True,
+        })
+        self.assertEqual(
+            [(list(trace.x), list(trace.y)) for trace in figure.data[:2]], original,
+        )
+
+    def test_latest_marker_and_label_have_space_outside_the_axes(self):
+        figure = comparison_chart(self.series, "Test weekly series")
+        ui.style_fig(figure)
+        self.assertFalse(figure.data[-1].cliponaxis)
+        self.assertGreaterEqual(figure.layout.margin.r, 80)
+        self.assertGreaterEqual(figure.layout.annotations[-1].xshift, 12)
+        self.assertEqual(figure.layout.annotations[-1].xanchor, "left")
+
 
 if __name__ == "__main__":
     unittest.main()

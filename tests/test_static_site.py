@@ -1,12 +1,16 @@
 """Static HTML/JSON contract checks without network or a Streamlit server."""
 
 from datetime import datetime, timezone
+from dataclasses import replace
+from html import unescape
 from html.parser import HTMLParser
 import json
+import re
 import unittest
 
 import pandas as pd
 
+import dbm_style as ui
 from build_site import render_page, sections_metadata
 from site_data import Measure, export_snapshot, weekly_totals
 
@@ -106,6 +110,31 @@ class StaticSiteTests(unittest.TestCase):
         totals = weekly_totals(frame.drop(index=0), "imports", average, expected_count=7)
         self.assertTrue(pd.isna(totals.iloc[0]))
         self.assertEqual(totals.iloc[1], 14)
+
+    def test_routes_headline_uses_largest_absolute_year_on_year_change(self):
+        for changes, expected in [
+            ([-12, 25, -41], "Panama"),
+            ([-50, 25, -10], "Cape of Good Hope"),
+            ([-12, 55, -41], "Suez"),
+        ]:
+            with self.subTest(changes=changes):
+                measures = self.measures.copy()
+                for key, change in zip(["cape", "suez", "panama"], changes):
+                    average = pd.Series(100.0, index=measures[key].average.index)
+                    average.iloc[-2:] = 100 * (1 + change / 100)
+                    measures[key] = replace(measures[key], average=average)
+                self.assertTrue(
+                    sections_metadata(measures)[-1]["headline"].startswith(expected + " transits"),
+                )
+
+    def test_phone_masthead_is_compact_and_desktop_keeps_both_years(self):
+        html = ui.masthead_html(pd.Timestamp("2026-11-22"), routes_to=pd.Timestamp("2026-11-29"))
+        compact = re.search(r'<span class="dbm-issue-mobile">(.*?)</span>', html).group(1)
+        compact = unescape(re.sub(r"<[^>]+>", "", compact))
+        self.assertEqual(compact, "Week 47 · Ports to 22 Nov · Routes to 29 Nov")
+        desktop = re.search(r'<span class="dbm-issue-desktop">(.*?)</span>', html).group(1)
+        self.assertIn("Data to 22 Nov 2026", desktop)
+        self.assertIn("routes to 29 Nov 2026", desktop)
 
 
 if __name__ == "__main__":

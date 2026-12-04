@@ -129,6 +129,7 @@ html, body, [data-testid="stAppViewContainer"], .stApp {{
 .dbm-issue {{ font-family:var(--display); font-weight:600; font-size:12px; letter-spacing:.1em;
   text-transform:uppercase; color:var(--ink-2); }}
 .dbm-issue b {{ color:var(--ore); font-weight:700; }}
+.dbm-issue-mobile {{ display:none; }}
 .dbm-rule {{ height:3px; background:var(--ink); margin:16px 0 0; }}
 .dbm-rule-thin {{ height:1px; background:var(--ink); margin:3px 0 0; }}
 .dbm-stand {{ display:grid; grid-template-columns: 1fr auto; gap:24px; align-items:end; margin:22px 0 6px; }}
@@ -229,10 +230,13 @@ def masthead_html(data_to, chain=None, routes_to=None):
         week = data_to.isocalendar()[1]
         date_txt = f"{data_to.day} {data_to.strftime('%b %Y')}"
         issue = f"<b>Week {week}</b> &nbsp;·&nbsp; Data to {date_txt}"
+        mobile_issue = f"<b>Week {week}</b> · Ports to {data_to.day} {data_to.strftime('%b')}"
     except AttributeError:
         issue = f"Data to {data_to}"
+        mobile_issue = issue
     if routes_to is not None:
         issue += f" &nbsp;·&nbsp; routes to {routes_to.day} {routes_to.strftime('%b %Y')}"
+        mobile_issue += f" · Routes to {routes_to.day} {routes_to.strftime('%b')}"
     links = ""
     if chain:
         links = '<nav class="dbm-chain">' + "".join(
@@ -241,7 +245,7 @@ def masthead_html(data_to, chain=None, routes_to=None):
     return f"""
 <div class="dbm-top">
 <div class="dbm-lock">{_mark_svg(30)}<span class="dbm-word">{b['name']}</span></div>
-<div class="dbm-issue">{issue}</div>
+<div class="dbm-issue"><span class="dbm-issue-desktop">{issue}</span><span class="dbm-issue-mobile">{mobile_issue}</span></div>
 </div>
 <div class="dbm-rule"></div><div class="dbm-rule-thin"></div>
 <div class="dbm-stand"><div class="dbm-stand-p">{b['standfirst']}</div>
@@ -350,7 +354,10 @@ def caption(text):
 # 6. CHARTS: one look for every chart
 # ---------------------------------------------------------------------------
 CHART_HEIGHT = 300
-PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
+PLOTLY_CONFIG = {
+    "scrollZoom": False, "doubleClick": False,
+    "displayModeBar": False, "responsive": True,
+}
 
 
 def _is_prior(trace):
@@ -387,16 +394,17 @@ def style_fig(fig, unit="Mt", decimals=1, height=CHART_HEIGHT):
         if pts:
             x_last, y_last = pts[-1]
             fig.add_scatter(x=[x_last], y=[y_last], mode="markers", showlegend=False, hoverinfo="skip",
+                            cliponaxis=False,
                             marker=dict(size=9, color=b["ore"], line=dict(color=b["raised"], width=2)))
             fig.add_annotation(x=x_last, y=y_last, text=f"<b>{y_last:,.{decimals}f}</b>", showarrow=False,
-                               xanchor="left", xshift=8, yshift=0,
+                               xanchor="left", xshift=12, yshift=0,
                                font=dict(family=f"{b['font_display']}, Arial, sans-serif", size=13, color=b["ore"]))
 
     fig.update_layout(
-        height=height, margin=dict(l=4, r=44, t=34, b=4),
+        height=height, margin=dict(l=4, r=80, t=34, b=4),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family=f"{b['font_text']}, system-ui, sans-serif", size=12, color=b["muted"]),
-        title=None, hovermode="x unified",
+        title=None, hovermode="x unified", dragmode=False,
         hoverlabel=dict(bgcolor=b["raised"], bordercolor=b["hairline"],
                         font=dict(family=b["font_text"], size=12, color=b["ink"])),
         legend=dict(orientation="h", x=0, xanchor="left", y=1.02, yanchor="bottom", title=None,
@@ -411,10 +419,10 @@ def style_fig(fig, unit="Mt", decimals=1, height=CHART_HEIGHT):
                     tickmode="array", tickvals=[dates[i] for i in positions])
     fig.update_xaxes(showgrid=False, showline=True, linecolor=b["hairline"], linewidth=1,
                      ticks="outside", ticklen=4, tickcolor=b["hairline"], tickformat="%d %b",
-                     tickangle=0, nticks=4,
+                     tickangle=0, nticks=4, fixedrange=True,
                      title=None, zeroline=False, showspikes=False, **axis)
     fig.update_yaxes(showgrid=True, gridcolor=b["hairline"], gridwidth=1, zeroline=False,
-                     showline=False, ticks="", title=None, side="left",
+                     showline=False, ticks="", title=None, side="left", fixedrange=True,
                      tickformat=f",.{decimals}f" if decimals else ",.0f")
     return fig
 

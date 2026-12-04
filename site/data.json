@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-04T20:01:13Z",
+  "updated_at_utc": "2026-12-04T20:22:24Z",
   "dates": {
     "issue_iso_week": 47,
     "ports_week_ending": "2026-11-22",
@@ -9905,7 +9905,7 @@
       "anchor": "routes",
       "number": 4,
       "kicker": "Shipping routes",
-      "headline": "Cape of Good Hope transits are tracking about 12% below a year ago",
+      "headline": "Panama transits are tracking about 41% below a year ago",
       "dek": "Dry bulk ships per week · Data to 29 November 2026"
     }
   ],
