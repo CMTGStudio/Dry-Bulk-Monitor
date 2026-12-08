@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-08T18:07:42Z",
+  "updated_at_utc": "2026-12-08T18:14:24Z",
   "dates": {
     "ports_week_ending": "2026-12-04",
     "routes_week_ending": "2026-12-06"
@@ -10,7 +10,7 @@
     "week_on_week": "last 7 days vs previous 7 days",
     "year_earlier_shift_days": 364,
     "chart_window_days": 182,
-    "partial_upload_guard": "drop latest day if under 50% of previous 14-day median",
+    "partial_upload_guard": "drop latest day on port tonnage series if under 50% of previous 14-day median",
     "missing_values": "null; not interpolated or treated as zero"
   },
   "sources": {
@@ -58629,34 +58629,23 @@
       "weekly_total_unit": "ships",
       "average_unit": "ships",
       "display_decimals": 0,
-      "daily_data_to": "2026-12-05",
-      "complete_week_to": "2026-12-05",
+      "daily_data_to": "2026-12-06",
+      "complete_week_to": "2026-12-06",
       "latest": {
-        "week_ending": "2026-12-05",
-        "year_earlier_source_week": "2025-12-06",
+        "week_ending": "2026-12-06",
+        "year_earlier_source_week": "2025-12-07",
         "weekly_total": 21.0,
-        "year_earlier_weekly_total": 46.0,
-        "four_week_average": 24.5,
-        "year_earlier_four_week_average": 41.0,
-        "previous_week_four_week_average": 25.0,
-        "year_on_year_pct": -40.243902439024396,
-        "week_on_week_pct": -30.000000000000004,
+        "year_earlier_weekly_total": 45.0,
+        "four_week_average": 24.25,
+        "year_earlier_four_week_average": 41.75,
+        "previous_week_four_week_average": 24.5,
+        "year_on_year_pct": -41.91616766467065,
+        "week_on_week_pct": -19.23076923076923,
         "display_value": "24",
-        "display_year_on_year_pct": "40.2%",
-        "display_week_on_week_pct": "30.0%"
+        "display_year_on_year_pct": "41.9%",
+        "display_week_on_week_pct": "19.2%"
       },
       "displayed_weeks": [
-        {
-          "week_ending": "2026-06-07",
-          "year_earlier_source_week": "2025-06-08",
-          "weekly_total": 30.0,
-          "year_earlier_weekly_total": 47.0,
-          "four_week_average": 35.5,
-          "year_earlier_four_week_average": 38.0,
-          "previous_week_four_week_average": 37.25,
-          "year_on_year_pct": -6.578947368421051,
-          "week_on_week_pct": -14.28571428571429
-        },
         {
           "week_ending": "2026-06-08",
           "year_earlier_source_week": "2025-06-09",
@@ -60647,6 +60636,17 @@
           "previous_week_four_week_average": 25.0,
           "year_on_year_pct": -40.243902439024396,
           "week_on_week_pct": -30.000000000000004
+        },
+        {
+          "week_ending": "2026-12-06",
+          "year_earlier_source_week": "2025-12-07",
+          "weekly_total": 21.0,
+          "year_earlier_weekly_total": 45.0,
+          "four_week_average": 24.25,
+          "year_earlier_four_week_average": 41.75,
+          "previous_week_four_week_average": 24.5,
+          "year_on_year_pct": -41.91616766467065,
+          "week_on_week_pct": -19.23076923076923
         }
       ],
       "weekly_series": [
@@ -68393,6 +68393,17 @@
           "previous_week_four_week_average": 25.0,
           "year_on_year_pct": -40.243902439024396,
           "week_on_week_pct": -30.000000000000004
+        },
+        {
+          "week_ending": "2026-12-06",
+          "year_earlier_source_week": "2025-12-07",
+          "weekly_total": 21.0,
+          "year_earlier_weekly_total": 45.0,
+          "four_week_average": 24.25,
+          "year_earlier_four_week_average": 41.75,
+          "previous_week_four_week_average": 24.5,
+          "year_on_year_pct": -41.91616766467065,
+          "week_on_week_pct": -19.23076923076923
         }
       ]
     }
@@ -68451,7 +68462,7 @@
       "anchor": "routes",
       "number": 4,
       "kicker": "Shipping routes",
-      "headline": "Panama transits are down 30% on last week",
+      "headline": "Panama transits are down 19% on last week",
       "dek": "Dry bulk ships per week · Rolling 28 days, weekly rate · Data to 06 December 2026"
     }
   ],

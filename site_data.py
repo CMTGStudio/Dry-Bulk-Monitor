@@ -27,8 +27,9 @@ def trailing_daily_series(
     field: str,
     *,
     ports: list[str] | None = None,
+    drop_partial_latest: bool = True,
 ) -> tuple[pd.Series, pd.Timestamp]:
-    """Build a contiguous daily total series and drop a partial latest upload."""
+    """Build a contiguous daily total series and optionally drop a partial latest upload."""
     frame = daily.copy()
     if ports is not None:
         frame = frame[frame["portid"].isin(ports)].copy()
@@ -59,19 +60,20 @@ def trailing_daily_series(
     calendar = pd.date_range(totals.index.min(), totals.index.max(), freq="D")
     series = totals.reindex(calendar)
 
-    # Guard against a partial upload on the latest day.
+    # Guard against a partial upload on the latest day (port tonnage series only).
     latest_date = series.last_valid_index()
     if latest_date is None:
         raise ValueError("PortWatch returned no valid daily totals.")
-    prev_14 = series.loc[
-        latest_date - pd.Timedelta(days=14) : latest_date - pd.Timedelta(days=1)
-    ]
-    median_14 = prev_14.median()
-    if pd.notna(median_14) and series.loc[latest_date] < 0.5 * median_14:
-        series = series.loc[: latest_date - pd.Timedelta(days=1)]
-        latest_date = series.last_valid_index()
-        if latest_date is None:
-            raise ValueError("No data left after dropping partial latest day.")
+    if drop_partial_latest:
+        prev_14 = series.loc[
+            latest_date - pd.Timedelta(days=14) : latest_date - pd.Timedelta(days=1)
+        ]
+        median_14 = prev_14.median()
+        if pd.notna(median_14) and series.loc[latest_date] < 0.5 * median_14:
+            series = series.loc[: latest_date - pd.Timedelta(days=1)]
+            latest_date = series.last_valid_index()
+            if latest_date is None:
+                raise ValueError("No data left after dropping partial latest day.")
     return series.loc[:latest_date], pd.Timestamp(latest_date)
 
 
@@ -102,7 +104,9 @@ def trailing_reading(item: Measure) -> tuple[float, float | None, float | None]:
 
 
 def measure(key, label, daily, field, *, ports=None, ships=False) -> Measure:
-    series, anchor_date = trailing_daily_series(daily, field, ports=ports)
+    series, anchor_date = trailing_daily_series(
+        daily, field, ports=ports, drop_partial_latest=not ships,
+    )
     scale = 1.0 if ships else 1_000_000.0
     rolling_28_rate = (series.rolling(window=28, min_periods=28).sum() / scale) / 4.0
     rolling_7 = series.rolling(window=7, min_periods=7).sum()
@@ -209,7 +213,7 @@ def export_snapshot(measures, generated_at):
             "week_on_week": "last 7 days vs previous 7 days",
             "year_earlier_shift_days": YEAR_SHIFT_DAYS,
             "chart_window_days": CHART_WINDOW_DAYS,
-            "partial_upload_guard": "drop latest day if under 50% of previous 14-day median",
+            "partial_upload_guard": "drop latest day on port tonnage series if under 50% of previous 14-day median",
             "missing_values": "null; not interpolated or treated as zero",
         },
         "sources": {"ports": data.URL, "routes": data.CHOKEPOINT_URL},

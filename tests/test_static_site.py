@@ -211,6 +211,13 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(anchor_ok, dates[-1])
         self.assertEqual(len(series_ok), 20)
 
+        # Chokepoint transit counts skip the partial-day check and keep the latest date.
+        series_route, anchor_route = trailing_daily_series(
+            frame, "imports", drop_partial_latest=False,
+        )
+        self.assertEqual(anchor_route, dates[-1])
+        self.assertEqual(len(series_route), 20)
+
     def test_trailing_reading_uses_28d_rate_364d_yoy_and_7d_wow(self):
         dates = pd.date_range("2025-01-01", "2026-12-04", freq="D")
         daily = pd.Series(100.0, index=dates)
