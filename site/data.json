@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-08T18:23:51Z",
+  "updated_at_utc": "2026-12-08T18:40:24Z",
   "dates": {
     "ports_week_ending": "2026-12-04",
     "routes_week_ending": "2026-12-06"
@@ -21136,7 +21136,7 @@
           "year_earlier_source_week": "2025-10-26",
           "weekly_total": 1633009.0,
           "year_earlier_weekly_total": 1060612.0,
-          "four_week_average": 1.4957787500000002,
+          "four_week_average": 1.49577875,
           "year_earlier_four_week_average": 1.6373135,
           "previous_week_four_week_average": 1.51983475,
           "year_on_year_pct": -8.644328041025751,
@@ -23393,7 +23393,7 @@
           "year_earlier_source_week": "2024-06-16",
           "weekly_total": 2291987.0,
           "year_earlier_weekly_total": null,
-          "four_week_average": 2.2176264999999997,
+          "four_week_average": 2.2176265,
           "year_earlier_four_week_average": null,
           "previous_week_four_week_average": 2.2292125,
           "year_on_year_pct": null,
@@ -23472,7 +23472,7 @@
           "year_earlier_weekly_total": null,
           "four_week_average": 2.18253875,
           "year_earlier_four_week_average": null,
-          "previous_week_four_week_average": 2.2176264999999997,
+          "previous_week_four_week_average": 2.2176265,
           "year_on_year_pct": null,
           "week_on_week_pct": -8.092846948957389
         },
@@ -28860,7 +28860,7 @@
           "year_earlier_source_week": "2025-10-26",
           "weekly_total": 1633009.0,
           "year_earlier_weekly_total": 1060612.0,
-          "four_week_average": 1.4957787500000002,
+          "four_week_average": 1.49577875,
           "year_earlier_four_week_average": 1.6373135,
           "previous_week_four_week_average": 1.51983475,
           "year_on_year_pct": -8.644328041025751,
