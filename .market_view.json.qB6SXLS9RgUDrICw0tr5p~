@@ -1,0 +1,13 @@
+{
+  "week_of": "2026-12-07",
+  "view": [
+    "Panama cuts Neopanamax draft to 49ft from 27 Dec after a record-dry November, weeks after restoring 50ft. Dry bulk transits already running about 40% below last year.",
+    "Not a simple diversion story: Suez is down about 26% and the Cape of Good Hope about 14%. Some trade is taking longer routes, some has dropped away.",
+    "Capes recovered through the week, led by the Pacific, with Pilbara volumes still about 9% below last year. Lighter Panama loadings from 27 Dec are mildly supportive for Panamax into January."
+  ],
+  "rates": [
+    {"label": "Capesize 5TC", "value": 48064, "unit": "$/day", "change_pct": null},
+    {"label": "C3 Brazil–China", "value": 35.5, "unit": "$/t", "change_pct": null},
+    {"label": "Baltic Dry Index", "value": 3298, "unit": "pts", "change_pct": 5.1}
+  ]
+}
