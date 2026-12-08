@@ -27,8 +27,13 @@ COAL_CAPTION = (
     "it alongside iron ore: steelmakers buying both inputs points to healthier "
     "demand across sizes."
 )
+ROUTE_DEFINITION = (
+    "Dry bulk carriers passing each route per week, all sizes (Handysize to Capesize), "
+    "laden and in ballast. Containerships, tankers and other vessels are excluded. "
+    "Capesizes cannot fit through Panama."
+)
 ROUTES_CAPTION = (
-    "Routes move tonne-miles. Fewer Panama transits push "
+    f"{ROUTE_DEFINITION} Fewer Panama transits push "
     "Panamax and Supramax cargoes onto longer routes, which absorbs fleet "
     "capacity and tends to support rates."
 )

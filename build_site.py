@@ -15,7 +15,10 @@ from urllib.parse import urljoin, urlparse
 
 import dbm_style as ui
 from charts import trailing_comparison_chart
-from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION, ROUTES_CAPTION
+from content import (
+    CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION,
+    ROUTE_DEFINITION, ROUTES_CAPTION,
+)
 from data import PORTS
 from site_data import (
     CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, export_snapshot, load_measures,
@@ -31,6 +34,7 @@ STATIC_METHOD = (
     "Figures are trailing 28-day totals divided by four (a weekly rate), anchored on the "
     "latest complete day in each dataset. Year-on-year comparisons shift back 364 days to "
     "keep weekdays aligned; week-on-week compares the latest 7 days against the 7 days before. "
+    f"{ROUTE_DEFINITION} "
     "This static snapshot uses IMF PortWatch data. Rebuild the site to refresh it."
 )
 FAVICONS = tuple(
@@ -40,7 +44,7 @@ FAVICONS = tuple(
 
 
 def last_7_display(item):
-    scale = 1.0 if item.unit == "ships" else 1_000_000.0
+    scale = 1_000_000.0 if item.unit == "Mt" else 1.0
     return float(item.weekly.sort_index().iloc[-1]) / scale
 
 
@@ -88,8 +92,8 @@ def sections_metadata(measures):
          f"Hay Point, Queensland, Australia · Rolling 28 days, weekly rate · Data to {measures['hay_point'].daily_data_to:%d %B %Y}"),
         ("china", "China imports", "china", "China's dry bulk imports",
          f"All dry bulk cargoes · Rolling 28 days, weekly rate · Data to {measures['china'].daily_data_to:%d %B %Y}"),
-        ("routes", "Shipping routes", route_key, f"{route.label} transits",
-         f"Dry bulk ships per week · Rolling 28 days, weekly rate · Data to {routes_to:%d %B %Y}"),
+        ("routes", "Shipping routes", route_key, f"{route.label} dry bulk transits",
+         f"Dry bulk carriers per week · Rolling 28 days, weekly rate · Data to {routes_to:%d %B %Y}"),
     ]
     result = []
     for number, (anchor, kicker, key, subject, dek) in enumerate(specs, 1):

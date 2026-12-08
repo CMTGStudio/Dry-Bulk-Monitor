@@ -118,7 +118,7 @@ def measure(key, label, daily, field, *, ports=None, ships=False) -> Measure:
         average=rolling_28_rate,
         weekly=rolling_7,
         daily_data_to=anchor_date,
-        unit="ships" if ships else "Mt",
+        unit="bulkers" if ships else "Mt",
         decimals=0 if ships else 1,
     )
 
@@ -182,7 +182,7 @@ def export_measure(item: Measure):
     latest, yoy, wow = trailing_reading(item)
     return {
         "label": item.label,
-        "weekly_total_unit": "ships" if item.unit == "ships" else "tonnes",
+        "weekly_total_unit": "tonnes" if item.unit == "Mt" else item.unit,
         "average_unit": item.unit,
         "display_decimals": item.decimals,
         "daily_data_to": item.daily_data_to.date().isoformat(),
@@ -221,7 +221,7 @@ def export_snapshot(measures, generated_at):
             {"key": "pilbara", "label": "Pilbara iron ore"},
             {"key": "hay_point", "label": "Hay Point coal"},
             {"key": "china", "label": "China imports"},
-            {"key": "panama", "label": "Panama transits"},
+            {"key": "panama", "label": "Panama bulker transits"},
         ],
         "series": {key: export_measure(item) for key, item in measures.items()},
     }

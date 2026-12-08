@@ -249,7 +249,7 @@ class StaticSiteTests(unittest.TestCase):
                     weekly = pd.Series(100.0, index=measures[key].weekly.index)
                     measures[key] = replace(measures[key], average=average, weekly=weekly)
                 self.assertTrue(
-                    sections_metadata(measures)[-1]["headline"].startswith(expected + " transits"),
+                    sections_metadata(measures)[-1]["headline"].startswith(expected + " dry bulk transits"),
                 )
 
     def test_trailing_masthead_and_subtitles_drop_week_number_and_incomplete_note(self):
@@ -272,6 +272,16 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn("Data to 04 December 2026.", self.html)
         self.assertIn("Last 7 days:", self.html)
         self.assertIn("vs previous 7 days)", self.html)
+        self.assertIn("Panama bulker transits", self.html)
+        self.assertIn("Dry bulk carriers per week", self.html)
+        self.assertEqual(
+            self.html.count(
+                "Dry bulk carriers passing each route per week, all sizes (Handysize to Capesize), "
+                "laden and in ballast. Containerships, tankers and other vessels are excluded. "
+                "Capesizes cannot fit through Panama."
+            ),
+            2,
+        )
 
 
 if __name__ == "__main__":
