@@ -9,7 +9,7 @@ args = ["pnpm", "store", "prune"]
 env = { "CI" = "true" }
 
 [workflows]
-runButton = "artifacts/dry-bulk-monitor: web"
+runButton = "Project"
 
 [[workflows.workflow]]
 name = "Project"
@@ -18,15 +18,15 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Dry Bulk Monitor"
+args = "Build static site"
 
 [[workflows.workflow]]
-name = "Dry Bulk Monitor"
+name = "Build static site"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 main.py"
+args = "python build_site.py"
 
 [workflows.workflow.metadata]
 outputType = "console"

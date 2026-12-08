@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "Dry Cargo Ledger"
-description = "Static Dry Cargo Ledger with a reproducible Python build, downloadable weekly data and the existing Streamlit app alongside it."
+description = "Static Dry Cargo Ledger with a reproducible Python build and downloadable data."
 version = "1.0.0"
 id = "artifacts/dry-bulk-monitor"
 router = "path"
@@ -21,18 +21,3 @@ run = "cd ../../site && python -m http.server $PORT --bind 0.0.0.0"
 [services.env]
 PORT = "8000"
 BASE_PATH = "/"
-
-[[services]]
-name = "streamlit"
-paths = ["/streamlit"]
-localPort = 18627
-
-[services.development]
-run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT --server.baseUrlPath streamlit"
-
-[services.production]
-run = "cd ../.. && python3 -m streamlit run app.py --server.port $PORT --server.baseUrlPath streamlit"
-
-[services.env]
-PORT = "18627"
-BASE_PATH = "/streamlit"

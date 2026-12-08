@@ -5,11 +5,10 @@ China imports and shipping routes using IMF PortWatch.
 
 ## Run & Operate
 
-- Run button — serves the generated `site/` folder on port 8000 in Preview.
+- Run button — runs `python build_site.py` once in the console without starting a server.
 - `python build_site.py` — regenerate static HTML, JSON, favicons and the social image.
 - `cd site && python -m http.server 8000` — serve the static build manually.
-- The original Streamlit app remains available at `/streamlit/` in Preview.
-- `python3 -m streamlit run app.py --server.port 5000` — run the web app manually.
+- `python3 -m streamlit run app.py --server.port 5000` — run the Streamlit app manually if needed.
 - `python3 main.py` — run the original console report.
 - Python metadata and dependencies are defined in `pyproject.toml`.
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
