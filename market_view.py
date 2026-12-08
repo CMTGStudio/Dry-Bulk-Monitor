@@ -39,8 +39,10 @@ def load_market_view(path=MARKET_VIEW_FILE):
         for field in ("label", "unit"):
             if not isinstance(rate.get(field), str) or not rate[field].strip():
                 raise ValueError(f"Each rate needs a non-empty {field}.")
-        for field in ("value", "change_pct"):
-            value = rate.get(field)
-            if type(value) not in (int, float) or not math.isfinite(value):
-                raise ValueError(f"Rate {field} must be a finite number.")
+        value = rate.get("value")
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("Rate value must be a finite number.")
+        change = rate.get("change_pct")
+        if change is not None and (type(change) not in (int, float) or not math.isfinite(change)):
+            raise ValueError("Rate change_pct must be a finite number or null.")
     return {"week_of": week.isoformat(), "view": lines, "rates": rates}

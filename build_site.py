@@ -39,10 +39,17 @@ FAVICONS = tuple(
 )
 
 
+def last_7_display(item):
+    scale = 1.0 if item.unit == "ships" else 1_000_000.0
+    return float(item.weekly.sort_index().iloc[-1]) / scale
+
+
 def card(item, label=None):
     latest, yoy, wow = trailing_reading(item)
-    return ui.card(label or item.label, latest, item.unit, yoy=yoy, wow=wow,
-                   decimals=item.decimals)
+    return ui.card(
+        label or item.label, latest, item.unit, yoy=yoy, wow=wow,
+        decimals=item.decimals, last_7=last_7_display(item),
+    )
 
 
 def chart(item):
@@ -201,18 +208,21 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 
 
 def print_series_summary(measures):
-    """Print latest date, 28-day weekly rate, year-earlier figure and % change."""
+    """Print latest date, 28-day weekly rate, year-earlier figure, YoY % and last-7-days value."""
     for item in measures.values():
         comparison = trailing_comparison(item.average)
         latest_rate, yoy, _ = trailing_reading(item)
         earlier_rate = comparison["earlier"].iloc[-1]
+        last_7_val = last_7_display(item)
         fmt = f"{{:,.{item.decimals}f}}"
         rate_str = f"{fmt.format(latest_rate)} {item.unit}"
         earlier_str = "n/a" if earlier_rate != earlier_rate else f"{fmt.format(earlier_rate)} {item.unit}"
         yoy_str = "n/a" if yoy is None else f"{yoy:+.1f}%"
+        last_7_str = f"{fmt.format(last_7_val)} {item.unit}"
         print(
             f"[Dry Cargo Ledger] {item.label} | date={item.daily_data_to:%Y-%m-%d} | "
-            f"28d weekly rate={rate_str} | year earlier={earlier_str} | YoY={yoy_str}",
+            f"28d weekly rate={rate_str} | year earlier={earlier_str} | "
+            f"YoY={yoy_str} | last 7d={last_7_str}",
             flush=True,
         )
 

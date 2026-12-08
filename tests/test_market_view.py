@@ -46,7 +46,18 @@ class MarketViewTests(unittest.TestCase):
         self.assertEqual(html.count('class="dbm-card"'), 3)
         for text in ["34,000", "15,000", "12,000", "$/day", "▲ 2.4%", "▼ 1.2%", "w/w"]:
             self.assertIn(text, html)
-        self.assertIn("Rates: Baltic Exchange indices as publicly reported.", html)
+        self.assertIn("Baltic Exchange, as publicly reported, Friday close.", html)
+
+    def test_null_change_pct_hides_wow_line_and_non_integer_rate_shows_one_decimal(self):
+        self.content["rates"] = [
+            {"label": "C5", "value": 10.45, "unit": "$/t", "change_pct": None},
+            {"label": "Capesize 5TC", "value": 34000.0, "unit": "$/day", "change_pct": 1.5},
+        ]
+        self.write()
+        html = ui.market_view_html(load_market_view(self.path))
+        self.assertIn("10.4<small>$/t</small></div></div>", html)
+        self.assertIn("34,000<small>$/day</small>", html)
+        self.assertEqual(html.count("w/w"), 1)
 
     def test_manual_edits_are_read_without_stale_caching(self):
         self.write()
@@ -80,8 +91,12 @@ class MarketViewTests(unittest.TestCase):
             load_market_view(self.path)
 
     def test_invalid_rates_cannot_be_presented_as_real_numbers(self):
-        for field in ("value", "change_pct"):
-            for value in ("unknown", None, True, float("nan"), float("inf")):
+        cases = [
+            ("value", ("unknown", None, True, float("nan"), float("inf"))),
+            ("change_pct", ("unknown", True, float("nan"), float("inf"))),
+        ]
+        for field, bad_values in cases:
+            for value in bad_values:
                 with self.subTest(field=field, value=value):
                     original = self.content["rates"][0][field]
                     self.content["rates"][0][field] = value

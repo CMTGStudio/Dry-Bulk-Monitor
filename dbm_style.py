@@ -288,16 +288,22 @@ def market_view_html(view):
     bullets = "".join(f"<li>{escape(line)}</li>" for line in view["view"])
     rates = []
     for rate in view["rates"]:
-        change = rate["change_pct"]
-        arrow = "▲" if change >= 0 else "▼"
+        val = rate["value"]
+        val_str = f"{val:,.0f}" if float(val).is_integer() else f"{val:,.1f}"
+        change = rate.get("change_pct")
+        if change is not None:
+            arrow = "▲" if change >= 0 else "▼"
+            delta_html = f'<div class="dbm-card-d">{arrow} {abs(change):.1f}% <span>w/w</span></div>'
+        else:
+            delta_html = ""
         rates.append(
             f'<div class="dbm-card"><div class="dbm-card-l">{escape(rate["label"])}</div>'
-            f'<div class="dbm-card-v">{rate["value"]:,.0f}<small>{escape(rate["unit"])}</small></div>'
-            f'<div class="dbm-card-d">{arrow} {abs(change):.1f}% <span>w/w</span></div></div>'
+            f'<div class="dbm-card-v">{val_str}<small>{escape(rate["unit"])}</small></div>'
+            f'{delta_html}</div>'
         )
     rate_markup = (
         '<div class="dbm-market-rates">' + "".join(rates) + "</div>"
-        '<div class="dbm-market-source">Rates: Baltic Exchange indices as publicly reported.</div>'
+        '<div class="dbm-market-source">Baltic Exchange, as publicly reported, Friday close.</div>'
     ) if rates else ""
     return (
         '<aside class="dbm-market-view" aria-labelledby="market-view-title">'
@@ -322,13 +328,19 @@ def fmt_pct(x):
     return f"{arrow} {abs(x):.1f}%"
 
 
-def card(label, value, unit, yoy=None, wow=None, decimals=1, lead=False):
+def card(label, value, unit, yoy=None, wow=None, decimals=1, lead=False, last_7=None):
     """Returns the HTML for one card. value is a number; yoy and wow are % changes."""
     v = "n/a" if value is None or (isinstance(value, float) and math.isnan(value)) else f"{value:,.{decimals}f}"
     lines = []
+    if last_7 is not None and not (isinstance(last_7, float) and math.isnan(last_7)):
+        v7 = f"{last_7:,.{decimals}f} {unit}"
+        if wow is not None and not (isinstance(wow, float) and math.isnan(wow)):
+            lines.append(f"Last 7 days: {v7} <span>({wow:+.1f}% vs previous 7 days)</span>")
+        else:
+            lines.append(f"Last 7 days: {v7}")
     if yoy is not None:
         lines.append(f"{fmt_pct(yoy)} <span>vs a year ago</span>")
-    if wow is not None:
+    if last_7 is None and wow is not None:
         lines.append(f"{fmt_pct(wow)} <span>vs last week</span>")
     deltas = "".join(f'<div class="dbm-card-d">{l}</div>' for l in lines)
     cls = "dbm-card lead" if lead else "dbm-card"

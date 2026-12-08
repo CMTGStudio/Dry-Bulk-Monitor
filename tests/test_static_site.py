@@ -270,6 +270,8 @@ class StaticSiteTests(unittest.TestCase):
         self.assertNotIn("4-week averages", self.html)
         self.assertNotIn("Incomplete weeks are excluded", self.html)
         self.assertIn("Data to 04 December 2026.", self.html)
+        self.assertIn("Last 7 days:", self.html)
+        self.assertIn("vs previous 7 days)", self.html)
 
 
 if __name__ == "__main__":
