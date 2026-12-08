@@ -14,15 +14,25 @@ import tempfile
 from urllib.parse import urljoin, urlparse
 
 import dbm_style as ui
-from charts import comparison_chart
-from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION, IRON_DEK, ROUTES_CAPTION
-from data import PORTS, reading
-from site_data import export_snapshot, load_measures
+from charts import trailing_comparison_chart
+from content import CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION, ROUTES_CAPTION
+from data import PORTS
+from site_data import (
+    CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, export_snapshot, load_measures,
+    trailing_comparison, trailing_reading,
+)
 from social_image import render_og
 from market_view import load_market_view
 
 SITE_URL = "https://drycargoledger.vercel.app"
 ROOT = Path(__file__).resolve().parent
+IRON_DEK = "Pilbara and Brazil · Million tonnes per week · Rolling 28 days, weekly rate"
+STATIC_METHOD = (
+    "Figures are trailing 28-day totals divided by four (a weekly rate), anchored on the "
+    "latest complete day in each dataset. Year-on-year comparisons shift back 364 days to "
+    "keep weekdays aligned; week-on-week compares the latest 7 days against the 7 days before. "
+    "This static snapshot uses IMF PortWatch data. Rebuild the site to refresh it."
+)
 FAVICONS = tuple(
     ROOT / "assets" / "brand" / "favicons" / f"dcl-favicon-{size}.png"
     for size in (16, 32, 180, 512)
@@ -30,13 +40,13 @@ FAVICONS = tuple(
 
 
 def card(item, label=None):
-    latest, yoy, wow = reading(item.average)
+    latest, yoy, wow = trailing_reading(item)
     return ui.card(label or item.label, latest, item.unit, yoy=yoy, wow=wow,
                    decimals=item.decimals)
 
 
 def chart(item):
-    fig = comparison_chart(item.average, item.label)
+    fig = trailing_comparison_chart(item.average, item.label)
     ui.style_fig(fig, unit=item.unit, decimals=item.decimals)
     fragment = fig.to_html(
         include_plotlyjs="cdn", full_html=False, config=ui.PLOTLY_CONFIG,
@@ -49,7 +59,7 @@ def chart(item):
 
 
 def history_note(item):
-    if item.average.shift(52).tail(26).isna().any():
+    if item.average.shift(YEAR_SHIFT_DAYS).tail(CHART_WINDOW_DAYS).isna().any():
         return ui.caption_html(
             "Year-earlier comparisons are shown only where history is available."
         )
@@ -57,26 +67,26 @@ def history_note(item):
 
 
 def sections_metadata(measures):
-    # Choose the finding's subject; all route data and percentage calculations
-    # remain unchanged. Unavailable comparisons must not outrank real values.
-    route_changes = {key: reading(measures[key].average)[1] for key in ["cape", "suez", "panama"]}
+    # Choose the finding's subject; unavailable comparisons must not outrank real values.
+    route_changes = {key: trailing_reading(measures[key])[1] for key in ["cape", "suez", "panama"]}
     route_key = max(
         route_changes,
         key=lambda key: abs(route_changes[key]) if route_changes[key] is not None else -1,
     )
     route = measures[route_key]
+    routes_to = max(measures[k].daily_data_to for k in ("cape", "suez", "panama"))
     specs = [
         ("iron-ore", "Iron ore", "pilbara", "Pilbara iron ore exports", IRON_DEK),
         ("coal", "Steelmaking coal", "hay_point", "Hay Point coal exports",
-         f"Hay Point, Queensland, Australia · Data to {measures['hay_point'].average.index[-1]:%d %B %Y}"),
+         f"Hay Point, Queensland, Australia · Rolling 28 days, weekly rate · Data to {measures['hay_point'].daily_data_to:%d %B %Y}"),
         ("china", "China imports", "china", "China's dry bulk imports",
-         f"All dry bulk cargoes · Data to {measures['china'].average.index[-1]:%d %B %Y}"),
+         f"All dry bulk cargoes · Rolling 28 days, weekly rate · Data to {measures['china'].daily_data_to:%d %B %Y}"),
         ("routes", "Shipping routes", route_key, f"{route.label} transits",
-         f"Dry bulk ships per week · Data to {route.average.index[-1]:%d %B %Y}"),
+         f"Dry bulk ships per week · Rolling 28 days, weekly rate · Data to {routes_to:%d %B %Y}"),
     ]
     result = []
     for number, (anchor, kicker, key, subject, dek) in enumerate(specs, 1):
-        _, yoy, wow = reading(measures[key].average)
+        _, yoy, wow = trailing_reading(measures[key])
         result.append({
             "anchor": anchor, "number": number, "kicker": kicker,
             "headline": ui.finding(subject, yoy, wow), "dek": dek,
@@ -92,14 +102,15 @@ def section(metadata):
 
 
 def page_body(measures, snapshot, generated_at):
+    ports_to = max(measures[k].daily_data_to for k in ("pilbara", "brazil", "hay_point", "china"))
+    routes_to = max(measures[k].daily_data_to for k in ("cape", "suez", "panama"))
     parts = [ui.masthead_html(
-        measures["pilbara"].average.index[-1], CHAIN,
-        routes_to=measures["cape"].average.index[-1],
+        ports_to, CHAIN, routes_to=routes_to, show_week=False,
     )]
     parts.append(ui.market_view_html(snapshot.get("market_view")))
     parts.append(ui.glance_html([
         card(measures[entry["key"]], entry["label"]) for entry in snapshot["at_a_glance"]
-    ]))
+    ], subtitle="Rolling 28 days, weekly rate"))
     parts.append(section(snapshot["sections"][0]))
     iron = []
     for key in ["pilbara", "brazil"]:
@@ -111,11 +122,8 @@ def page_body(measures, snapshot, generated_at):
         )
     parts.append('<div class="dbm-grid dbm-two">' + "".join(iron) + "</div>")
     parts.append(ui.caption_html(IRON_CAPTION))
-    daily_to = measures["pilbara"].daily_data_to
-    parts.append(ui.caption_html(
-        f"Daily data available through {daily_to:%d %B %Y}. "
-        "Incomplete weeks are excluded."
-    ))
+    iron_to = max(measures["pilbara"].daily_data_to, measures["brazil"].daily_data_to)
+    parts.append(ui.caption_html(f"Data to {iron_to:%d %B %Y}."))
     for index, key, caption in [
         (1, "hay_point", COAL_CAPTION), (2, "china", CHINA_CAPTION),
     ]:
@@ -132,14 +140,9 @@ def page_body(measures, snapshot, generated_at):
         + history_note(measures[key]) + "</div>" for key in ["cape", "suez", "panama"]
     ) + "</div>")
     parts.append(ui.caption_html(ROUTES_CAPTION))
-    # A static snapshot does not acquire the Streamlit app's cache/refresh cycle.
-    method = ui.METHOD.replace(
-        "Data refreshes every 12 hours from IMF PortWatch.",
-        "This static snapshot uses IMF PortWatch data. Rebuild the site to refresh it.",
-    )
     parts.append(
         '<details class="dbm-sources"><summary>Sources and method</summary>'
-        f"<p>{escape(FOOTER)}</p><p>{escape(method)}</p></details>"
+        f"<p>{escape(FOOTER)}</p><p>{escape(STATIC_METHOD)}</p></details>"
     )
     parts.append(ui.footer_html(generated_at.strftime("%d %b %Y at %H:%M:%S UTC")))
     return "\n".join(parts)
@@ -178,7 +181,7 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{description}">
 <meta name="twitter:image" content="{escape(image_url, quote=True)}">
-<meta name="twitter:image:alt" content="Pilbara iron ore exports, four-week averages">
+<meta name="twitter:image:alt" content="Pilbara iron ore exports, rolling 28 days, weekly rate">
 <link rel="icon" type="image/png" sizes="16x16" href="dcl-favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="dcl-favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="dcl-favicon-180.png">
@@ -197,6 +200,23 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 """
 
 
+def print_series_summary(measures):
+    """Print latest date, 28-day weekly rate, year-earlier figure and % change."""
+    for item in measures.values():
+        comparison = trailing_comparison(item.average)
+        latest_rate, yoy, _ = trailing_reading(item)
+        earlier_rate = comparison["earlier"].iloc[-1]
+        fmt = f"{{:,.{item.decimals}f}}"
+        rate_str = f"{fmt.format(latest_rate)} {item.unit}"
+        earlier_str = "n/a" if earlier_rate != earlier_rate else f"{fmt.format(earlier_rate)} {item.unit}"
+        yoy_str = "n/a" if yoy is None else f"{yoy:+.1f}%"
+        print(
+            f"[Dry Cargo Ledger] {item.label} | date={item.daily_data_to:%Y-%m-%d} | "
+            f"28d weekly rate={rate_str} | year earlier={earlier_str} | YoY={yoy_str}",
+            flush=True,
+        )
+
+
 def build(output=ROOT / "site", site_url=None):
     site_url = site_url or SITE_URL
     if site_url:
@@ -206,6 +226,7 @@ def build(output=ROOT / "site", site_url=None):
         site_url = site_url.rstrip("/") + "/"
     market_view = load_market_view()
     measures = load_measures()
+    print_series_summary(measures)
     generated_at = datetime.now(timezone.utc).replace(microsecond=0)
     snapshot = export_snapshot(measures, generated_at)
     snapshot["market_view"] = market_view
@@ -227,7 +248,7 @@ def build(output=ROOT / "site", site_url=None):
         staging = Path(temporary)
         (staging / "index.html").write_text(page, encoding="utf-8")
         (staging / "data.json").write_text(encoded, encoding="utf-8")
-        render_og(measures["pilbara"].average, staging / "og.png")
+        render_og(measures["pilbara"], staging / "og.png")
         for favicon in FAVICONS:
             shutil.copy2(favicon, staging / favicon.name)
         output = Path(output)

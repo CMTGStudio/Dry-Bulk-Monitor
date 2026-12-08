@@ -9,10 +9,10 @@ from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 
 import dbm_style as ui
-from data import reading, weekly_comparison
+from site_data import CHART_WINDOW_DAYS, trailing_comparison, trailing_reading
 
 
-def render_og(average, destination):
+def render_og(item, destination):
     brand = ui.BRAND
     try:
         font_path = font_manager.findfont(
@@ -23,8 +23,8 @@ def render_og(average, destination):
     except ValueError:
         # Matplotlib's bundled font keeps builds portable without OS font installs.
         font = font_manager.FontProperties(family="DejaVu Sans")
-    comparison = weekly_comparison(average).tail(26)
-    latest, yoy, wow = reading(average)
+    comparison = trailing_comparison(item.average).tail(CHART_WINDOW_DAYS)
+    latest, yoy, wow = trailing_reading(item)
     fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor=brand["paper"])
     try:
         logo = fig.add_axes((.048, .855, .055, .09))
@@ -72,7 +72,7 @@ def render_og(average, destination):
         axis.legend(loc="upper left", bbox_to_anchor=(0, 1.13), frameon=False,
                     ncol=2, fontsize=11, labelcolor=brand["ink_2"])
         fig.text(.055, .065,
-                 f"Million tonnes per week · Four-week averages · Data to {average.index[-1]:%d %b %Y}",
+                 f"Million tonnes per week · Rolling 28 days, weekly rate · Data to {item.daily_data_to:%d %b %Y}",
                  fontproperties=font, fontsize=11, color=brand["muted"])
         fig.text(.95, .065, f"Market intel by {brand['author']}", ha="right",
                  fontproperties=font, fontsize=11, color=brand["muted"])

@@ -1,4 +1,4 @@
-"""Collect the shared calculations and export an explicit, reusable JSON schema."""
+"""Collect trailing-window calculations and export the static site JSON schema."""
 
 from dataclasses import dataclass
 import math
@@ -7,75 +7,140 @@ import pandas as pd
 
 import data
 
+CHART_WINDOW_DAYS = 182  # 26 weeks
+YEAR_SHIFT_DAYS = 364    # 52 weeks, keeps weekdays aligned
+
 
 @dataclass
 class Measure:
     key: str
     label: str
-    average: pd.Series
-    weekly: pd.Series
-    daily_data_to: pd.Timestamp
+    average: pd.Series          # Daily rolling 28-day sum / 4 (in Mt or ships)
+    weekly: pd.Series           # Daily rolling 7-day sum (in tonnes or ships)
+    daily_data_to: pd.Timestamp # Anchor date after partial-upload check
     unit: str = "Mt"
     decimals: int = 1
 
 
-def weekly_totals(daily, field, average, *, expected_count, ports=None):
-    """Export the unsmoothed totals using the existing completeness rules."""
+def trailing_daily_series(
+    daily: pd.DataFrame,
+    field: str,
+    *,
+    ports: list[str] | None = None,
+) -> tuple[pd.Series, pd.Timestamp]:
+    """Build a contiguous daily total series and drop a partial latest upload."""
     frame = daily.copy()
     if ports is not None:
         frame = frame[frame["portid"].isin(ports)].copy()
+        missing = set(ports) - set(frame["portid"])
+        if missing:
+            raise ValueError(f"PortWatch data is missing ports: {', '.join(sorted(missing))}.")
+    if frame.empty:
+        raise ValueError("PortWatch returned no daily data.")
     frame["date"] = pd.to_datetime(frame["date"], errors="raise").dt.normalize()
     frame[field] = pd.to_numeric(frame[field], errors="raise")
-    frame = frame[frame["date"] <= average.index[-1]]
-    weekly = frame.set_index("date")[field].resample("W-SUN").agg(["sum", "count"])
-    return weekly["sum"].where(weekly["count"].eq(expected_count)).reindex(average.index)
+    if frame["date"].isna().any():
+        raise ValueError("PortWatch returned missing dates.")
+
+    if ports is not None and len(ports) > 1:
+        if frame.duplicated(["date", "portid"]).any():
+            raise ValueError("PortWatch returned duplicate daily observations.")
+        max_date = frame.groupby("portid")["date"].max().min()
+        frame = frame[frame["date"] <= max_date]
+        grouped = frame.groupby("date")[field].agg(["sum", "count"])
+        totals = grouped["sum"].where(grouped["count"].eq(len(ports)))
+    else:
+        if frame["date"].duplicated().any():
+            raise ValueError("PortWatch returned duplicate daily observations.")
+        totals = frame.set_index("date")[field].sort_index()
+
+    if totals.dropna().empty:
+        raise ValueError("PortWatch returned no valid daily totals.")
+    calendar = pd.date_range(totals.index.min(), totals.index.max(), freq="D")
+    series = totals.reindex(calendar)
+
+    # Guard against a partial upload on the latest day.
+    latest_date = series.last_valid_index()
+    if latest_date is None:
+        raise ValueError("PortWatch returned no valid daily totals.")
+    prev_14 = series.loc[
+        latest_date - pd.Timedelta(days=14) : latest_date - pd.Timedelta(days=1)
+    ]
+    median_14 = prev_14.median()
+    if pd.notna(median_14) and series.loc[latest_date] < 0.5 * median_14:
+        series = series.loc[: latest_date - pd.Timedelta(days=1)]
+        latest_date = series.last_valid_index()
+        if latest_date is None:
+            raise ValueError("No data left after dropping partial latest day.")
+    return series.loc[:latest_date], pd.Timestamp(latest_date)
 
 
-def measure(key, label, daily, field, average, daily_to, *, ports=None, ships=False):
-    weekly = weekly_totals(
-        daily, field, average, expected_count=21 if ports and len(ports) == 3 else 7,
-        ports=ports,
+def trailing_comparison(average: pd.Series) -> pd.DataFrame:
+    """Align the daily 28-day weekly rate with the same series shifted 364 days."""
+    daily = average.sort_index()
+    if not daily.index.is_unique:
+        raise ValueError("Chart comparisons require unique dates.")
+    calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
+    daily = daily.reindex(calendar)
+    return pd.DataFrame({"current": daily, "earlier": daily.shift(YEAR_SHIFT_DAYS)})
+
+
+def trailing_reading(item: Measure) -> tuple[float, float | None, float | None]:
+    """Return (28d weekly rate, YoY % vs 364d ago, WoW % last 7d vs prior 7d)."""
+    comparison = trailing_comparison(item.average)
+    latest = comparison["current"].iloc[-1]
+    earlier = comparison["earlier"].iloc[-1]
+    weekly = item.weekly.sort_index()
+    weekly = weekly.reindex(pd.date_range(weekly.index.min(), weekly.index.max(), freq="D"))
+    last_7 = weekly.iloc[-1]
+    prev_7 = weekly.shift(7).iloc[-1]
+    return (
+        float(latest),
+        percentage(latest, earlier),
+        percentage(last_7, prev_7),
     )
-    # The additional raw-week export must reproduce the unchanged app averages.
-    reconstructed = (weekly / (1 if ships else 1_000_000)).rolling(4, min_periods=4).mean()
-    pd.testing.assert_series_equal(
-        reconstructed, average, check_names=False, check_freq=False,
-        rtol=1e-12, atol=1e-12,
+
+
+def measure(key, label, daily, field, *, ports=None, ships=False) -> Measure:
+    series, anchor_date = trailing_daily_series(daily, field, ports=ports)
+    scale = 1.0 if ships else 1_000_000.0
+    rolling_28_rate = (series.rolling(window=28, min_periods=28).sum() / scale) / 4.0
+    rolling_7 = series.rolling(window=7, min_periods=7).sum()
+    if rolling_28_rate.dropna().empty:
+        raise ValueError(f"At least 28 consecutive days are needed for {label}.")
+    return Measure(
+        key=key,
+        label=label,
+        average=rolling_28_rate,
+        weekly=rolling_7,
+        daily_data_to=anchor_date,
+        unit="ships" if ships else "Mt",
+        decimals=0 if ships else 1,
     )
-    return Measure(key, label, average, weekly, pd.Timestamp(daily_to),
-                   "ships" if ships else "Mt", 0 if ships else 1)
 
 
-def load_measures():
-    """Fetch once per dataset; both formats use the same pure data functions."""
+def load_measures() -> dict[str, Measure]:
+    """Fetch once per dataset and compute trailing 28-day / 7-day windows."""
     ports = data.download_data()
-    iron, iron_to = data.weekly_averages(ports)
     coal = data.download_coal_exports()
-    coal_average = data.coal_weekly_averages(coal)
     china = data.download_china_imports()
-    china_average = data.china_weekly_averages(china)
     routes = data.download_shipping_routes()
-    route_average = data.route_weekly_averages(routes)
-    measures = {}
+
+    measures: dict[str, Measure] = {}
     for region, key in [("Pilbara", "pilbara"), ("Brazil", "brazil")]:
         selected = [port for port, (_, group) in data.PORTS.items() if group == region]
         measures[key] = measure(
-            key, region, ports, "export_dry_bulk", iron[region], iron_to, ports=selected,
+            key, region, ports, "export_dry_bulk", ports=selected,
         )
     measures["hay_point"] = measure(
-        "hay_point", "Hay Point", coal, "export_dry_bulk", coal_average,
-        pd.to_datetime(coal["date"]).max(),
+        "hay_point", "Hay Point", coal, "export_dry_bulk", ports=["port458"],
     )
     measures["china"] = measure(
-        "china", "China imports", china, "imports", china_average,
-        pd.to_datetime(china["date"]).max(),
+        "china", "China imports", china, "imports",
     )
-    dates = routes.assign(date=pd.to_datetime(routes["date"]))
-    routes_to = dates.groupby("portid")["date"].max().min()
     for route, key in zip(data.ROUTES, ["cape", "suez", "panama"]):
         measures[key] = measure(
-            key, data.ROUTES[route], routes, "n_dry_bulk", route_average[route],
-            routes_to, ports=[route], ships=True,
+            key, data.ROUTES[route], routes, "n_dry_bulk", ports=[route], ships=True,
         )
     return measures
 
@@ -91,55 +156,60 @@ def percentage(current, baseline):
     return number((current / baseline - 1) * 100)
 
 
-def export_measure(item):
-    comparison = data.weekly_comparison(item.average)
-    previous = comparison["current"].shift(1)
-    prior_weekly = item.weekly.shift(52)
+def export_measure(item: Measure):
+    comparison = trailing_comparison(item.average)
+    weekly = item.weekly.sort_index().reindex(comparison.index)
+    prior_weekly = weekly.shift(YEAR_SHIFT_DAYS)
+    prev_7 = weekly.shift(7)
+    prev_28 = comparison["current"].shift(7)
     rows = []
     for date, row in comparison.iterrows():
         rows.append({
             "week_ending": date.date().isoformat(),
-            "year_earlier_source_week": (date - pd.Timedelta(weeks=52)).date().isoformat(),
-            "weekly_total": number(item.weekly.loc[date]),
+            "year_earlier_source_week": (date - pd.Timedelta(days=YEAR_SHIFT_DAYS)).date().isoformat(),
+            "weekly_total": number(weekly.loc[date]),
             "year_earlier_weekly_total": number(prior_weekly.loc[date]),
             "four_week_average": number(row["current"]),
             "year_earlier_four_week_average": number(row["earlier"]),
-            "previous_week_four_week_average": number(previous.loc[date]),
+            "previous_week_four_week_average": number(prev_28.loc[date]),
             "year_on_year_pct": percentage(row["current"], row["earlier"]),
-            "week_on_week_pct": percentage(row["current"], previous.loc[date]),
+            "week_on_week_pct": percentage(weekly.loc[date], prev_7.loc[date]),
         })
-    latest, yoy, wow = data.reading(item.average)
+    latest, yoy, wow = trailing_reading(item)
     return {
         "label": item.label,
         "weekly_total_unit": "ships" if item.unit == "ships" else "tonnes",
         "average_unit": item.unit,
         "display_decimals": item.decimals,
         "daily_data_to": item.daily_data_to.date().isoformat(),
-        "complete_week_to": item.average.index[-1].date().isoformat(),
+        "complete_week_to": item.daily_data_to.date().isoformat(),
         "latest": {
             **rows[-1],
             "display_value": f"{latest:,.{item.decimals}f}",
             "display_year_on_year_pct": None if yoy is None else f"{abs(yoy):.1f}%",
             "display_week_on_week_pct": None if wow is None else f"{abs(wow):.1f}%",
         },
-        "displayed_weeks": rows[-26:],
+        "displayed_weeks": rows[-CHART_WINDOW_DAYS:],
         "weekly_series": rows,
     }
 
 
 def export_snapshot(measures, generated_at):
+    ports_to = max(measures[k].daily_data_to for k in ("pilbara", "brazil", "hay_point", "china"))
+    routes_to = max(measures[k].daily_data_to for k in ("cape", "suez", "panama"))
     return {
         "schema_version": 1,
         "updated_at_utc": generated_at.isoformat().replace("+00:00", "Z"),
         "dates": {
-            "issue_iso_week": int(measures["pilbara"].average.index[-1].isocalendar()[1]),
-            "ports_week_ending": measures["pilbara"].average.index[-1].date().isoformat(),
-            "routes_week_ending": measures["cape"].average.index[-1].date().isoformat(),
+            "ports_week_ending": ports_to.date().isoformat(),
+            "routes_week_ending": routes_to.date().isoformat(),
         },
         "method": {
-            "week_starts": "Monday", "week_ends": "Sunday",
-            "rolling_average_weeks": 4, "year_earlier_shift_weeks": 52,
-            "chart_window_weeks": 26, "incomplete_weeks": "excluded",
+            "window": "trailing 28 days divided by 4 (weekly rate)",
+            "week_on_week": "last 7 days vs previous 7 days",
+            "year_earlier_shift_days": YEAR_SHIFT_DAYS,
+            "chart_window_days": CHART_WINDOW_DAYS,
+            "partial_upload_guard": "drop latest day if under 50% of previous 14-day median",
             "missing_values": "null; not interpolated or treated as zero",
         },
         "sources": {"ports": data.URL, "routes": data.CHOKEPOINT_URL},

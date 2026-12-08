@@ -15,7 +15,10 @@ import pandas as pd
 
 import dbm_style as ui
 from build_site import FAVICONS, build, render_page, sections_metadata
-from site_data import Measure, export_snapshot, weekly_totals
+from site_data import (
+    CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, Measure, export_snapshot,
+    trailing_daily_series, trailing_reading,
+)
 
 
 class Document(HTMLParser):
@@ -30,9 +33,10 @@ class Document(HTMLParser):
 class StaticSiteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        index = pd.date_range("2025-01-05", "2026-11-29", freq="W-SUN")
-        weekly = pd.Series(range(100, 100 + len(index)), index=index, dtype=float)
-        average = (weekly / 1_000_000).rolling(4, min_periods=4).mean()
+        index = pd.date_range("2025-01-01", "2026-12-04", freq="D")
+        daily = pd.Series(range(100, 100 + len(index)), index=index, dtype=float)
+        weekly = daily.rolling(7, min_periods=7).sum()
+        average = (daily.rolling(28, min_periods=28).sum() / 1_000_000) / 4.0
         labels = {
             "pilbara": "Pilbara", "brazil": "Brazil", "hay_point": "Hay Point",
             "china": "China imports", "cape": "Cape of Good Hope",
@@ -176,28 +180,53 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(len(exported["series"]), 7)
         for series in exported["series"].values():
             rows = series["weekly_series"]
-            self.assertGreater(len(rows), 52)
-            self.assertEqual(len(series["displayed_weeks"]), 26)
+            self.assertGreater(len(rows), YEAR_SHIFT_DAYS)
+            self.assertEqual(len(series["displayed_weeks"]), CHART_WINDOW_DAYS)
             self.assertIsNone(rows[0]["four_week_average"])
             self.assertEqual(
                 rows[-1]["year_earlier_four_week_average"],
-                rows[-53]["four_week_average"],
+                rows[-1 - YEAR_SHIFT_DAYS]["four_week_average"],
             )
             latest = rows[-1]
             self.assertAlmostEqual(
                 latest["year_on_year_pct"],
                 (latest["four_week_average"] / latest["year_earlier_four_week_average"] - 1) * 100,
             )
+            self.assertAlmostEqual(
+                latest["week_on_week_pct"],
+                (latest["weekly_total"] / rows[-8]["weekly_total"] - 1) * 100,
+            )
             self.assertEqual(series["latest"]["week_ending"], rows[-1]["week_ending"])
 
-    def test_weekly_export_excludes_incomplete_weeks_instead_of_zero_filling(self):
-        dates = pd.date_range("2026-11-02", "2026-11-15", freq="D")
-        frame = pd.DataFrame({"date": dates, "imports": 2.0})
-        index = pd.date_range("2026-11-08", "2026-11-15", freq="W-SUN")
-        average = pd.Series([1.0, 1.0], index=index)
-        totals = weekly_totals(frame.drop(index=0), "imports", average, expected_count=7)
-        self.assertTrue(pd.isna(totals.iloc[0]))
-        self.assertEqual(totals.iloc[1], 14)
+    def test_partial_upload_guard_drops_only_under_half_of_prior_14_day_median(self):
+        dates = pd.date_range("2026-11-01", periods=20, freq="D")
+        values = [100.0] * 19 + [49.0]
+        frame = pd.DataFrame({"date": dates, "imports": values})
+        series, anchor = trailing_daily_series(frame, "imports")
+        self.assertEqual(anchor, dates[-2])
+        self.assertEqual(len(series), 19)
+
+        frame_ok = pd.DataFrame({"date": dates, "imports": [100.0] * 19 + [50.0]})
+        series_ok, anchor_ok = trailing_daily_series(frame_ok, "imports")
+        self.assertEqual(anchor_ok, dates[-1])
+        self.assertEqual(len(series_ok), 20)
+
+    def test_trailing_reading_uses_28d_rate_364d_yoy_and_7d_wow(self):
+        dates = pd.date_range("2025-01-01", "2026-12-04", freq="D")
+        daily = pd.Series(100.0, index=dates)
+        daily.iloc[-7:] = 200.0
+        item = Measure(
+            "test", "Test",
+            (daily.rolling(28, min_periods=28).sum() / 1.0) / 4.0,
+            daily.rolling(7, min_periods=7).sum(),
+            dates[-1], unit="ships", decimals=0,
+        )
+        rate, yoy, wow = trailing_reading(item)
+        # Last 28 days = 21*100 + 7*200 = 3500 -> /4 = 875; year earlier = 2800/4 = 700
+        self.assertAlmostEqual(rate, 875.0)
+        self.assertAlmostEqual(yoy, (875.0 / 700.0 - 1) * 100)
+        # Last 7 days = 1400 vs previous 7 days = 700 -> +100%
+        self.assertAlmostEqual(wow, 100.0)
 
     def test_routes_headline_uses_largest_absolute_year_on_year_change(self):
         for changes, expected in [
@@ -209,20 +238,31 @@ class StaticSiteTests(unittest.TestCase):
                 measures = self.measures.copy()
                 for key, change in zip(["cape", "suez", "panama"], changes):
                     average = pd.Series(100.0, index=measures[key].average.index)
-                    average.iloc[-2:] = 100 * (1 + change / 100)
-                    measures[key] = replace(measures[key], average=average)
+                    average.iloc[-1] = 100 * (1 + change / 100)
+                    weekly = pd.Series(100.0, index=measures[key].weekly.index)
+                    measures[key] = replace(measures[key], average=average, weekly=weekly)
                 self.assertTrue(
                     sections_metadata(measures)[-1]["headline"].startswith(expected + " transits"),
                 )
 
-    def test_phone_masthead_is_compact_and_desktop_keeps_both_years(self):
-        html = ui.masthead_html(pd.Timestamp("2026-11-22"), routes_to=pd.Timestamp("2026-11-29"))
+    def test_trailing_masthead_and_subtitles_drop_week_number_and_incomplete_note(self):
+        html = ui.masthead_html(
+            pd.Timestamp("2026-12-04"), routes_to=pd.Timestamp("2026-12-06"), show_week=False,
+        )
         compact = re.search(r'<span class="dbm-issue-mobile">(.*?)</span>', html).group(1)
         compact = unescape(re.sub(r"<[^>]+>", "", compact))
-        self.assertEqual(compact, "Week 47 · Ports to 22 Nov · Routes to 29 Nov")
+        self.assertEqual(compact, "Ports to 4 Dec · routes to 6 Dec")
         desktop = re.search(r'<span class="dbm-issue-desktop">(.*?)</span>', html).group(1)
-        self.assertIn("Data to 22 Nov 2026", desktop)
-        self.assertIn("routes to 29 Nov 2026", desktop)
+        desktop_text = unescape(re.sub(r"<[^>]+>", "", desktop))
+        self.assertIn("Ports to 4 Dec 2026", desktop_text)
+        self.assertIn("routes to 6 Dec 2026", desktop_text)
+        self.assertNotIn("Week ", desktop_text)
+        self.assertNotIn("Week ", compact)
+        self.assertIn("Rolling 28 days, weekly rate", self.html)
+        self.assertNotIn("Four-week averages", self.html)
+        self.assertNotIn("4-week averages", self.html)
+        self.assertNotIn("Incomplete weeks are excluded", self.html)
+        self.assertIn("Data to 04 December 2026.", self.html)
 
 
 if __name__ == "__main__":

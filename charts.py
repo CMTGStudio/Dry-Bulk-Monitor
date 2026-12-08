@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from data import weekly_comparison
+from site_data import CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, trailing_comparison
 
 
 def comparison_chart(average: pd.Series, label: str) -> go.Figure:
@@ -33,4 +34,23 @@ def comparison_chart(average: pd.Series, label: str) -> go.Figure:
         f"A year earlier (plotted date): {endpoint(prior)}",
         flush=True,
     )
+    return figure
+
+
+def trailing_comparison_chart(average: pd.Series, label: str) -> go.Figure:
+    """Plot daily rolling 28-day weekly rate and the same series shifted 364 days."""
+    comparison = trailing_comparison(average).tail(CHART_WINDOW_DAYS)
+    recent = comparison["current"]
+    prior = comparison["earlier"]
+    dates = comparison.index.strftime("%Y-%m-%d").tolist()
+    figure = go.Figure()
+    figure.add_trace(go.Scatter(
+        x=dates, y=recent.tolist(), name="This year", mode="lines", connectgaps=False,
+    ))
+    figure.add_trace(go.Scatter(
+        x=dates, y=prior.tolist(), name="A year earlier", mode="lines",
+        connectgaps=False,
+        line={"dash": "dash"},
+        customdata=(prior.index - pd.Timedelta(days=YEAR_SHIFT_DAYS)).strftime("%d %b %Y"),
+    ))
     return figure

@@ -233,21 +233,33 @@ def setup():
 # ---------------------------------------------------------------------------
 # 3. MASTHEAD
 # ---------------------------------------------------------------------------
-def masthead_html(data_to, chain=None, routes_to=None):
-    """data_to: a date or pandas Timestamp (last full week end).
+def masthead_html(data_to, chain=None, routes_to=None, *, show_week=True):
+    """data_to: a date or pandas Timestamp (latest ports date).
     chain: list of (anchor_id, label) for the steel-chain strip under the header."""
     b = BRAND
-    try:
-        week = data_to.isocalendar()[1]
-        date_txt = f"{data_to.day} {data_to.strftime('%b %Y')}"
-        issue = f"<b>Week {week}</b> &nbsp;·&nbsp; Data to {date_txt}"
-        mobile_issue = f"<b>Week {week}</b> · Ports to {data_to.day} {data_to.strftime('%b')}"
-    except AttributeError:
-        issue = f"Data to {data_to}"
-        mobile_issue = issue
-    if routes_to is not None:
-        issue += f" &nbsp;·&nbsp; routes to {routes_to.day} {routes_to.strftime('%b %Y')}"
-        mobile_issue += f" · Routes to {routes_to.day} {routes_to.strftime('%b')}"
+    if show_week:
+        try:
+            week = data_to.isocalendar()[1]
+            date_txt = f"{data_to.day} {data_to.strftime('%b %Y')}"
+            issue = f"<b>Week {week}</b> &nbsp;·&nbsp; Data to {date_txt}"
+            mobile_issue = f"<b>Week {week}</b> · Ports to {data_to.day} {data_to.strftime('%b')}"
+        except AttributeError:
+            issue = f"Data to {data_to}"
+            mobile_issue = issue
+        if routes_to is not None:
+            issue += f" &nbsp;·&nbsp; routes to {routes_to.day} {routes_to.strftime('%b %Y')}"
+            mobile_issue += f" · Routes to {routes_to.day} {routes_to.strftime('%b')}"
+    else:
+        try:
+            date_txt = f"{data_to.day} {data_to.strftime('%b %Y')}"
+            issue = f"Ports to {date_txt}"
+            mobile_issue = f"Ports to {data_to.day} {data_to.strftime('%b')}"
+        except AttributeError:
+            issue = f"Ports to {data_to}"
+            mobile_issue = issue
+        if routes_to is not None:
+            issue += f" &nbsp;·&nbsp; routes to {routes_to.day} {routes_to.strftime('%b %Y')}"
+            mobile_issue += f" · routes to {routes_to.day} {routes_to.strftime('%b')}"
     links = ""
     if chain:
         links = '<nav class="dbm-chain">' + "".join(
@@ -333,9 +345,9 @@ def cards(card_html_list, fill_row=False):
     _html(cards_html(card_html_list, fill_row))
 
 
-def glance_html(card_html_list):
+def glance_html(card_html_list, subtitle="4-week averages"):
     return (
-        '<div class="dbm-eyebrow">This week at a glance · 4-week averages</div>'
+        f'<div class="dbm-eyebrow">This week at a glance · {subtitle}</div>'
         + cards_html(card_html_list, fill_row=True)
     )
 
