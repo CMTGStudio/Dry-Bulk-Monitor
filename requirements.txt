@@ -1,6 +1,7 @@
-streamlit
 pandas
 plotly
 requests
 urllib3
 matplotlib
+websockets
+python-dotenv
