@@ -33,17 +33,31 @@ regenerated on any host with Python and `requirements.txt` installed.
 
 ### JSON data contract
 
-`data.json` includes a schema version, UTC build timestamp, coverage dates,
-method, source URLs, section headlines, contextual figures quoted in captions,
-and all seven measures under `series`. Each measure contains:
+`data.json` (`schema_version` 1) holds the UTC build time (`updated_at_utc`),
+the latest port and route dates (`dates`), the method settings (`method`), the
+PortWatch source URLs (`sources`), the at-a-glance cards (`at_a_glance`), the
+hand-edited `market_view`, section headlines (`sections`), the caveat figures
+quoted in captions (`context_figures`), `public_site_url`, and all seven
+measures under `series`: `pilbara`, `brazil`, `hay_point`, `china`, `cape`,
+`suez` and `panama`.
 
-- `weekly_series`: the full available Sunday-indexed history, including raw
-  weekly totals, four-week averages, exactly 52-week-earlier values, previous-week
-  averages, and unrounded year-on-year / week-on-week percentages.
-- `displayed_weeks`: the last 26 rows used by its chart.
-- `latest`: the card's raw values and display formatting.
-- Units: weekly totals are tonnes or ships; rolling averages are Mt or ships.
-  Unavailable data are JSON `null`, never zero-filled or interpolated.
+Each measure has a `label`, its units, `display_decimals`, `daily_data_to` (the
+anchor date; `complete_week_to` repeats it) and:
+
+- `weekly_series`: one row per day since January 2025. The field names come from
+  the earlier weekly schema, but each row is the trailing windows ending that day:
+  - `week_ending`: the day the windows end on.
+  - `four_week_average`: the trailing 28-day total divided by 4 (the headline
+    weekly rate). `year_earlier_four_week_average` is the same 364 days back;
+    `previous_week_four_week_average` is the same 7 days back.
+  - `weekly_total`: the trailing 7-day total. `year_earlier_weekly_total` is the
+    same 364 days back, ending on `year_earlier_source_week`.
+  - `year_on_year_pct`: the weekly rate against 364 days earlier.
+    `week_on_week_pct`: the 7-day total against the 7 days before. Both unrounded.
+- `displayed_weeks`: the last 182 rows (26 weeks), the chart window.
+- `latest`: the final row plus the card's display strings.
+- Units: `weekly_total_unit` is tonnes or bulkers; `average_unit` is Mt or
+  bulkers. Unavailable values are `null`, never zero-filled or interpolated.
 
 All fetching and calculation functions live in `data.py`.
 
