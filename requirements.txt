@@ -3,5 +3,6 @@ plotly
 requests
 urllib3
 matplotlib
+pillow
 websockets
 python-dotenv

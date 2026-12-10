@@ -12,9 +12,10 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
+from PIL import Image
 
 import dbm_style as ui
-from build_site import FAVICONS, build, render_page, sections_metadata
+from build_site import FAVICON_ICO, FAVICONS, build, render_page, sections_metadata
 from site_data import (
     CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, Measure, export_snapshot,
     trailing_daily_series, trailing_reading,
@@ -89,12 +90,15 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(self.html.count('class="dbm-word">Dry Cargo Ledger</span>'), 2)
         self.assertNotIn("Dry Bulk Monitor", self.html)
         self.assertNotIn("dbm-favicon", self.html)
-        icons = {
-            attrs["sizes"]: attrs["href"]
-            for tag, attrs in self.document.tags
+        links = [
+            attrs for tag, attrs in self.document.tags
             if tag == "link" and "icon" in attrs.get("rel", "")
-        }
-        self.assertEqual(icons, {
+        ]
+        self.assertEqual(
+            (links[0]["rel"], links[0]["href"], links[0]["sizes"]),
+            ("icon", FAVICON_ICO, "16x16 32x32 48x48"),
+        )
+        self.assertEqual({attrs["sizes"]: attrs["href"] for attrs in links[1:]}, {
             f"{size}x{size}": f"dcl-favicon-{size}.png"
             for size in (16, 32, 180, 512)
         })
@@ -126,11 +130,22 @@ class StaticSiteTests(unittest.TestCase):
             ):
                 build(output)
             self.assertFalse(list(output.glob("dbm-favicon*")))
-            for obsolete in ["dcl-favicon.png", "dcl-icon-old.svg", "favicon.ico"]:
+            for obsolete in ["dcl-favicon.png", "dcl-icon-old.svg"]:
                 self.assertFalse((output / obsolete).exists())
             self.assertEqual((output / "keep.txt").read_text(), "Keep unrelated files.")
             for favicon in FAVICONS:
                 self.assertEqual((output / favicon.name).read_bytes(), favicon.read_bytes())
+            # The stale favicon.ico is replaced by one packed from the brand PNGs.
+            with Image.open(output / FAVICON_ICO) as ico:
+                self.assertEqual(ico.format, "ICO")
+                self.assertEqual(ico.info["sizes"], {(16, 16), (32, 32), (48, 48)})
+                for size in (16, 32):
+                    brand = next(f for f in FAVICONS if f.stem.endswith(f"-{size}"))
+                    with Image.open(brand) as expected:
+                        self.assertEqual(
+                            ico.ico.getimage((size, size)).convert("RGB").tobytes(),
+                            expected.convert("RGB").tobytes(),
+                        )
 
     def test_final_brand_artwork_exists_and_tagline_comes_from_brand_settings(self):
         for asset in [ui.FAVICON, ui.ICON, ui.ICON_PNG, *FAVICONS]:

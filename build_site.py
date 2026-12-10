@@ -13,6 +13,8 @@ import shutil
 import tempfile
 from urllib.parse import urljoin, urlparse
 
+from PIL import Image
+
 import dbm_style as ui
 from charts import trailing_comparison_chart
 from content import (
@@ -41,6 +43,27 @@ FAVICONS = tuple(
     ROOT / "assets" / "brand" / "favicons" / f"dcl-favicon-{size}.png"
     for size in (16, 32, 180, 512)
 )
+FAVICON_ICO = "favicon.ico"
+FAVICON_ICO_SIZES = (16, 32, 48)
+
+
+def write_favicon_ico(destination):
+    """Pack the brand favicon into favicon.ico for tools that only request /favicon.ico.
+
+    The 16 and 32px frames are the brand PNGs as drawn; 48px is scaled from the 512px PNG.
+    """
+    by_size = {int(path.stem.rsplit("-", 1)[1]): path for path in FAVICONS}
+    drawn = [Image.open(by_size[16]), Image.open(by_size[32])]
+    try:
+        with Image.open(by_size[512]) as base:
+            base.save(
+                destination, format="ICO",
+                sizes=[(size, size) for size in FAVICON_ICO_SIZES],
+                append_images=drawn,
+            )
+    finally:
+        for image in drawn:
+            image.close()
 
 
 def last_7_display(item):
@@ -193,6 +216,7 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 <meta name="twitter:description" content="{description}">
 <meta name="twitter:image" content="{escape(image_url, quote=True)}">
 <meta name="twitter:image:alt" content="Pilbara iron ore exports, rolling 28 days, weekly rate">
+<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="{FAVICON_ICO}">
 <link rel="icon" type="image/png" sizes="16x16" href="dcl-favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="dcl-favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="dcl-favicon-180.png">
@@ -265,11 +289,12 @@ def build(output=ROOT / "site", site_url=None):
         render_og(measures["pilbara"], staging / "og.png")
         for favicon in FAVICONS:
             shutil.copy2(favicon, staging / favicon.name)
+        write_favicon_ico(staging / FAVICON_ICO)
         output = Path(output)
         output.mkdir(parents=True, exist_ok=True)
         for path in staging.iterdir():
             shutil.copy2(path, output / path.name)
-        retained_icons = {favicon.name for favicon in FAVICONS}
+        retained_icons = {favicon.name for favicon in FAVICONS} | {FAVICON_ICO}
         for obsolete in output.rglob("*"):
             is_icon = any(word in obsolete.stem.lower() for word in ("favicon", "icon"))
             if (
