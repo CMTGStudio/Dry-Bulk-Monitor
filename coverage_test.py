@@ -15,11 +15,13 @@ import asyncio
 import csv
 import json
 import os
+import ssl
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import certifi
 import websockets
 from dotenv import load_dotenv
 
@@ -28,6 +30,14 @@ load_dotenv(Path(__file__).with_name(".env"))
 
 # Open Waters speaks the same format aisstream.io used, so only the address changes.
 API_URL = os.environ.get("AIS_URL", "wss://ais.openwaters.io/v0/stream")
+
+# Open Waters asks every client to name itself with an app, version and a URL or email.
+# Update the URL with SITE_URL in build_site.py when the custom domain goes live.
+USER_AGENT = "dry-cargo-ledger-coverage-test/1.0 (https://drycargoledger.vercel.app)"
+
+# Verify TLS against certifi's CA bundle: python.org builds on macOS ship without
+# system certificates, which otherwise fails with CERTIFICATE_VERIFY_FAILED.
+SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 # Areas to watch: name -> (south lat, west lon, north lat, east lon)
 REGIONS = {
@@ -139,7 +149,10 @@ async def run(minutes, api_key):
             writer.writerow(["time_utc", "mmsi", "name", "region", "lat", "lon", "sog", "nav_status"])
         while time.time() < end:
             try:
-                async with websockets.connect(API_URL, ping_interval=20) as ws:
+                async with websockets.connect(
+                    API_URL, ping_interval=20, user_agent_header=USER_AGENT,
+                    ssl=SSL_CONTEXT if API_URL.startswith("wss://") else None,
+                ) as ws:
                     await ws.send(json.dumps(subscription))  # must be sent within 3 seconds
                     print("Connected. Listening...", flush=True)
                     while time.time() < end:

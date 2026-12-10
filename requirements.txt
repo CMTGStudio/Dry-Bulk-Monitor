@@ -1,6 +1,7 @@
 pandas
 plotly
 requests
+certifi
 urllib3
 matplotlib
 pillow

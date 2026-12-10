@@ -12,7 +12,7 @@ Weekly dry bulk market intel, published as a static website and a LinkedIn note 
 - `.github/workflows/build-site.yml` runs the build three times a day (06:17, 14:07, 18:17 UTC), and on pushes to main that touch `market_view.json`, a root `*.py` file or `requirements.txt`, then commits `site/` as github-actions[bot] if it changed. Python 3.14.
 - Vercel (Hobby, preset "Other", root directory `site`) deploys every push to main.
 - `market_view.json` is hand-edited weekly: `week_of`, three `view` lines, and `rates` (label, value, unit, change_pct; `null` hides the w/w line).
-- `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it when the custom domain goes live.
+- `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it, and the URL in `USER_AGENT` in coverage_test.py, when the custom domain goes live.
 
 Run locally: `python build_site.py`, then open `site/index.html` in a browser.
 
