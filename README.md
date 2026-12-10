@@ -75,12 +75,22 @@ python -m pip install -r requirements.txt
 
 ## Data and calculations
 
-- Download paginated daily records since January 2025.
-- Sum exports into Monday-to-Sunday weeks. Each group must have all 21 daily
-  port observations; incomplete weeks are not treated as zero exports.
-- Average four complete weeks and display the latest 26 weeks in million tonnes
-  per week. Year-earlier comparisons use a 52-week shift.
-- Missing or zero comparison baselines display `N/A`.
+- Download daily IMF PortWatch records since January 2025, paginated at 1,000
+  rows per request.
+- Build one continuous daily total per measure. A grouped measure such as the
+  Pilbara counts a day only when every port in the group reported; other days
+  stay empty, never zero.
+- Port tonnage only: if the latest day is under 50% of the median of the
+  previous 14 days, treat it as a partial upload and drop it. Route counts skip
+  this check.
+- Each series is anchored on its own latest date. The headline is the trailing
+  28-day total divided by 4: a weekly rate in million tonnes or bulkers.
+- "Last 7 days" is the trailing 7-day total, compared with the 7 days before it.
+- Year earlier is the same window shifted back 364 days, which keeps weekdays
+  aligned. Charts show the last 182 days (26 weeks) against that line.
+- A window needs every one of its days. Missing values stay empty (`null` in
+  `data.json`), never interpolated or zero-filled, and a comparison without a
+  usable baseline is left off the card.
 
 ## Checks
 

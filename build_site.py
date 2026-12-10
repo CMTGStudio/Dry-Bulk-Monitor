@@ -35,7 +35,7 @@ STATIC_METHOD = (
     "latest complete day in each dataset. Year-on-year comparisons shift back 364 days to "
     "keep weekdays aligned; week-on-week compares the latest 7 days against the 7 days before. "
     f"{ROUTE_DEFINITION} "
-    "This static snapshot uses IMF PortWatch data. Rebuild the site to refresh it."
+    "This static snapshot uses IMF PortWatch data."
 )
 FAVICONS = tuple(
     ROOT / "assets" / "brand" / "favicons" / f"dcl-favicon-{size}.png"
