@@ -62,3 +62,5 @@ Thumbs.db
 .cache/
 .local/
 
+coverage_positions.csv
+coverage_summary.txt

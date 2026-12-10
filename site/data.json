@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-08T18:40:24Z",
+  "updated_at_utc": "2026-12-10T20:36:19Z",
   "dates": {
     "ports_week_ending": "2026-12-04",
     "routes_week_ending": "2026-12-06"
@@ -32,7 +32,7 @@
     },
     {
       "key": "panama",
-      "label": "Panama transits"
+      "label": "Panama bulker transits"
     }
   ],
   "series": {
@@ -39060,8 +39060,8 @@
     },
     "cape": {
       "label": "Cape of Good Hope",
-      "weekly_total_unit": "ships",
-      "average_unit": "ships",
+      "weekly_total_unit": "bulkers",
+      "average_unit": "bulkers",
       "display_decimals": 0,
       "daily_data_to": "2026-12-06",
       "complete_week_to": "2026-12-06",
@@ -48843,8 +48843,8 @@
     },
     "suez": {
       "label": "Suez",
-      "weekly_total_unit": "ships",
-      "average_unit": "ships",
+      "weekly_total_unit": "bulkers",
+      "average_unit": "bulkers",
       "display_decimals": 0,
       "daily_data_to": "2026-12-06",
       "complete_week_to": "2026-12-06",
@@ -58626,8 +58626,8 @@
     },
     "panama": {
       "label": "Panama",
-      "weekly_total_unit": "ships",
-      "average_unit": "ships",
+      "weekly_total_unit": "bulkers",
+      "average_unit": "bulkers",
       "display_decimals": 0,
       "daily_data_to": "2026-12-06",
       "complete_week_to": "2026-12-06",
@@ -68462,8 +68462,8 @@
       "anchor": "routes",
       "number": 4,
       "kicker": "Shipping routes",
-      "headline": "Panama transits are down 19% on last week",
-      "dek": "Dry bulk ships per week · Rolling 28 days, weekly rate · Data to 06 December 2026"
+      "headline": "Panama dry bulk transits are down 19% on last week",
+      "dek": "Dry bulk carriers per week · Rolling 28 days, weekly rate · Data to 06 December 2026"
     }
   ],
   "context_figures": {
