@@ -5,6 +5,9 @@ on:
     - cron: "17 6 * * *"
     - cron: "7 14 * * *"
     - cron: "17 18 * * *"
+    # Tuesday safety net: PortWatch publishes the new week on Tuesdays, and GitHub's
+    # scheduled runs can be hours late or skipped, so try four more times that day.
+    - cron: "23 15,17,19,21 * * 2"
   push:
     branches: [main]
     paths:

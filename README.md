@@ -87,6 +87,9 @@ python -m pip install -r requirements.txt
   minutes and writes an aggregate snapshot and a ships file. In CI it runs every 30
   minutes (`.github/workflows/tonnage-watch.yml`) and commits to the `tonnage-data`
   branch. Not shown on the site yet.
+- `schedule_check.py`: lists how many scheduled runs of the site build and the
+  tonnage watch actually fired in the last 24 hours (`--hours` to change), against
+  how many were scheduled. Needs the GitHub CLI.
 - `coverage_test.py`: AIS coverage test used to pick the tonnage watch region.
 - `ais_stream.py`: shared Open Waters connection settings. Reads `AIS_TOKEN` from
   `.env` (gitignored).

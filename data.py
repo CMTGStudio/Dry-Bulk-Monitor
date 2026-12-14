@@ -1,6 +1,9 @@
 """Shared PortWatch downloads and calculations, independent of Streamlit."""
 
 import json
+import re
+import sys
+import time
 
 import pandas as pd
 import requests
@@ -30,17 +33,94 @@ ROUTES = {
 }
 
 
+# PortWatch runs on a shared ArcGIS quota and answers "Too many requests" when it is
+# busy, either as HTTP 429 or inside a normal 200 response ({"error": {"code": 429}}).
+RATE_LIMIT_ATTEMPTS = 5
+RATE_LIMIT_DEFAULT_WAIT = 60   # seconds, when PortWatch gives no retry-after time
+RATE_LIMIT_MAX_WAIT = 120      # never sleep longer than this per attempt
+
+
+class PortWatchRateLimited(RuntimeError):
+    """PortWatch kept answering "Too many requests"."""
+
+
+def _session() -> requests.Session:
+    """A session that retries brief server errors; rate limits are handled below."""
+    session = requests.Session()
+    retry = Retry(total=2, backoff_factor=1, status_forcelist=[502, 503, 504])
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
+
+
+def _rate_limit_error(error) -> bool:
+    if isinstance(error, dict):
+        text = " ".join(str(part) for part in [error.get("message", ""), *(error.get("details") or [])])
+        return error.get("code") == 429 or "too many requests" in text.lower()
+    return error is not None and "too many requests" in str(error).lower()
+
+
+def _retry_after(response, error) -> float:
+    """Seconds PortWatch asked us to wait: the Retry-After header, else "Retry after
+    N sec" in the error text, else the default. Capped at RATE_LIMIT_MAX_WAIT."""
+    wait = None
+    header = response.headers.get("Retry-After")
+    if header:
+        try:
+            wait = float(header)
+        except ValueError:
+            pass
+    if wait is None and error is not None:
+        match = re.search(r"retry after (\d+(?:\.\d+)?)\s*s", json.dumps(error), re.IGNORECASE)
+        if match:
+            wait = float(match.group(1))
+    if wait is None or wait < 0:
+        wait = RATE_LIMIT_DEFAULT_WAIT
+    return min(wait, RATE_LIMIT_MAX_WAIT)
+
+
+def portwatch_query(session, url: str, params: dict, sleep=None) -> dict:
+    """GET one PortWatch page. Waits and retries when PortWatch says "Too many
+    requests" (up to RATE_LIMIT_ATTEMPTS attempts), raises on any other error."""
+    sleep = sleep or time.sleep
+    waited = 0.0
+    for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+        response = session.get(url, params=params, timeout=(10, 60))
+        error = None
+        if response.status_code != 429:
+            response.raise_for_status()
+            payload = response.json()
+            error = payload.get("error")
+            if error is None:
+                return payload
+            if not _rate_limit_error(error):
+                raise ValueError(f"PortWatch returned an error: {error}")
+        if attempt == RATE_LIMIT_ATTEMPTS:
+            break
+        wait = _retry_after(response, error)
+        print(
+            f"PortWatch says too many requests; waiting {wait:g}s before attempt "
+            f"{attempt + 1} of {RATE_LIMIT_ATTEMPTS}.",
+            file=sys.stderr, flush=True,
+        )
+        sleep(wait)
+        waited += wait
+    raise PortWatchRateLimited(
+        f"PortWatch is rate-limiting requests (\"Too many requests\"): gave up after "
+        f"{RATE_LIMIT_ATTEMPTS} attempts and {waited:g} seconds of waiting. Its quota is "
+        "shared with other users; run the build again in a few minutes."
+    )
+
+
 def download_data() -> pd.DataFrame:
     """Download all six ports since January 2025 in pages of 1,000."""
     ids = ",".join(f"'{port}'" for port in PORTS)
     rows, offset = [], 0
-    retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
-    with requests.Session() as session:
-        session.mount("https://", HTTPAdapter(max_retries=retry))
+    with _session() as session:
         while True:
-            response = session.get(
+            payload = portwatch_query(
+                session,
                 URL,
-                params={
+                {
                     "where": f"portid IN ({ids}) AND year >= 2025",
                     "outFields": "date,portid,export_dry_bulk,portcalls_dry_bulk",
                     "orderByFields": "ObjectId",
@@ -48,12 +128,7 @@ def download_data() -> pd.DataFrame:
                     "resultRecordCount": 1000,
                     "f": "json",
                 },
-                timeout=(10, 60),
             )
-            response.raise_for_status()
-            payload = response.json()
-            if "error" in payload:
-                raise ValueError(f"PortWatch returned an error: {payload['error']}")
             if "features" not in payload:
                 raise ValueError("PortWatch did not return the expected data.")
             batch = [feature["attributes"] for feature in payload["features"]]
@@ -140,13 +215,12 @@ def download_china_imports() -> pd.DataFrame:
         "onStatisticField": "import_dry_bulk",
         "outStatisticFieldName": "imports",
     }]
-    with requests.Session() as session:
-        retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
-        session.mount("https://", HTTPAdapter(max_retries=retry))
+    with _session() as session:
         while True:
-            response = session.get(
+            payload = portwatch_query(
+                session,
                 URL,
-                params={
+                {
                     "where": "ISO3='CHN' AND year >= 2025",
                     "outStatistics": json.dumps(statistics),
                     "groupByFieldsForStatistics": "date",
@@ -155,12 +229,7 @@ def download_china_imports() -> pd.DataFrame:
                     "resultRecordCount": 1000,
                     "f": "json",
                 },
-                timeout=(10, 60),
             )
-            response.raise_for_status()
-            payload = response.json()
-            if "error" in payload:
-                raise ValueError(f"PortWatch returned an error: {payload['error']}")
             if "features" not in payload:
                 raise ValueError("PortWatch did not return the expected China totals.")
             batch = [feature["attributes"] for feature in payload["features"]]
@@ -200,13 +269,12 @@ def download_shipping_routes() -> pd.DataFrame:
     """Download daily dry bulk ship counts for the three chokepoints."""
     ids = ",".join(f"'{route}'" for route in ROUTES)
     rows, offset = [], 0
-    retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
-    with requests.Session() as session:
-        session.mount("https://", HTTPAdapter(max_retries=retry))
+    with _session() as session:
         while True:
-            response = session.get(
+            payload = portwatch_query(
+                session,
                 CHOKEPOINT_URL,
-                params={
+                {
                     "where": f"portid IN ({ids}) AND year >= 2025",
                     "outFields": "date,portid,portname,n_dry_bulk",
                     "orderByFields": "ObjectId",
@@ -214,12 +282,7 @@ def download_shipping_routes() -> pd.DataFrame:
                     "resultRecordCount": 1000,
                     "f": "json",
                 },
-                timeout=(10, 60),
             )
-            response.raise_for_status()
-            payload = response.json()
-            if "error" in payload:
-                raise ValueError(f"PortWatch returned an error: {payload['error']}")
             if "features" not in payload:
                 raise ValueError("PortWatch did not return the expected route data.")
             batch = [feature["attributes"] for feature in payload["features"]]
@@ -266,13 +329,12 @@ def route_weekly_averages(daily: pd.DataFrame) -> pd.DataFrame:
 def download_coal_exports() -> pd.DataFrame:
     """Download Hay Point daily exports in pages of 1,000 rows."""
     rows, offset = [], 0
-    retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 502, 503, 504])
-    with requests.Session() as session:
-        session.mount("https://", HTTPAdapter(max_retries=retry))
+    with _session() as session:
         while True:
-            response = session.get(
+            payload = portwatch_query(
+                session,
                 URL,
-                params={
+                {
                     "where": "portid='port458' AND year >= 2025",
                     "outFields": "date,portid,export_dry_bulk",
                     "orderByFields": "ObjectId",
@@ -280,12 +342,7 @@ def download_coal_exports() -> pd.DataFrame:
                     "resultRecordCount": 1000,
                     "f": "json",
                 },
-                timeout=(10, 60),
             )
-            response.raise_for_status()
-            payload = response.json()
-            if "error" in payload:
-                raise ValueError(f"PortWatch returned an error: {payload['error']}")
             if "features" not in payload:
                 raise ValueError("PortWatch did not return the expected Hay Point data.")
             batch = [feature["attributes"] for feature in payload["features"]]
