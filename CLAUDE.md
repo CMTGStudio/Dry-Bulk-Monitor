@@ -52,12 +52,86 @@ Caveats to keep on the site and in notes:
 
 ## Weekly routine
 
-- Tuesday afternoon: PortWatch lands; the Tuesday runs (15:23 to 21:23 UTC, plus 18:17) pick it up. If none has run by early evening, trigger the workflow manually.
+- Tuesday afternoon: PortWatch lands; the Tuesday runs (15:23 to 21:23 UTC, plus 18:17) pick it up. If none has run by early evening, trigger the workflow manually. If the GitHub build is rate-limited by PortWatch, run `python build_site.py` locally and push `site/` instead (pull first as usual).
 - Tuesday evening: check the numbers, update `market_view.json` with Friday's Baltic rates and a three-line view, build, push. Draft the note.
 - Wednesday 7 to 8am: post from the company page, site link in the first comment, reshare from Adam's profile within the hour.
 
-## Next up
+## Roadmap (revised short-term direction, Dec 2026)
 
-1. Tonnage watch (live AIS). Source: Open Waters AIS, `wss://ais.openwaters.io/v0/stream` (aisstream-compatible format), coastal receivers only. Region: Panama (a 60-minute `coverage_test.py` run in Dec 2026 heard nothing off Guinea). Built as `tonnage_watch.py` plus the tonnage-watch workflow (see How it runs). Bulker rule v1: AIS type 70 to 79, length 180 to 240m, beam up to 33m, labelled "bulk carriers (estimated)", classified against the ships file; a ship missing a detail the rule needs counts as unclassified, never guessed. Before anything goes on the site: check Open Waters' display terms (each source has its own; AISHub restricts passing on positions from 1 Jan 2027). Upgrade to a small VPS only if needed.
-2. Ballaster tracking (coming soon): with coastal-only AIS, detect low-draught departures from China and Singapore plus broadcast destinations.
-3. Daily Baltic rates on the site (licensing: Baltic data is paid; look at free headline sources or EEX).
+Dry Cargo Ledger is a broker-oriented dry bulk market intelligence site that uses physical shipping fundamentals to form informed, accountable commercial views on freight markets. It is not a generic research dashboard and does not try to replicate commercial shipping intelligence platforms.
+
+What sets it apart:
+- Commercial freight views supported by physical shipping data.
+- Transparent, historically contextualised trade flow indicators.
+- Tonnage and chokepoint monitoring.
+- An accountable historical record of published market calls.
+
+Keep the existing design identity and everything that works. Work through the priorities in order.
+
+**Next session: start Priority 2.** Priority 1 was started on 14 Dec 2026 (audit first). For Priority 2: cache history in the repo and fetch only recent weeks, using server-side daily totals (`outStatistics` with `groupByFieldsForStatistics`) to cut the request count.
+
+### Priority 1: Strengthen the foundations
+- Audit and correct existing calculations, terminology and methodology.
+- Clarify commodity proxy definitions and data source attribution.
+- Add a dedicated methodology page.
+- Separate data observation dates from website refresh timestamps.
+- Remove unsupported causal claims and estimation accuracy statements.
+- Preserve Tonnage Watch and all working functionality.
+- Keep Tonnage Watch privately accessible until Open Waters' usage terms are verified.
+
+### Priority 2: Resolve historical data infrastructure
+- Retrieve available historical PortWatch observations once, respecting API limits.
+- Cache historical datasets locally or in the repo, subject to data permissions and practical file sizes.
+- On later updates fetch only recent observations, with an overlap for revisions.
+- Lightweight validation, deduplication and error handling.
+- Support periodic historical reconciliation.
+- Keep the last valid dataset when an update fails.
+- No unnecessary database infrastructure.
+
+### Priority 3: Meaningful historical context
+- Add seasonal comparisons to the existing physical trade flow charts, using comparable complete historical years (investigate 2023 to 2025 first).
+- Show current year activity, the historical seasonal average, the historical min to max range, and % deviation from the seasonal average.
+- Let users toggle comparison series where appropriate.
+- Document the treatment of missing data, leap years, AIS coverage changes and historical anomalies.
+
+### Priority 4: Iron ore tonne-mile proxy
+- From the existing Australian and Brazilian iron ore export proxies, calculate indicative laden tonne-mile activity using documented representative distances to China.
+- Show Australian and Brazilian contributions, combined modelled tonne-miles, historical and seasonal comparisons, and changes in geographical cargo mix.
+- Explain the commercial implications for Capesize demand, stating the model's assumptions and limits.
+- Never present it as a measurement of actual voyages or of total Capesize demand.
+
+### Priority 5: Put the commercial call first
+- Every weekly report opens with a clear freight market view: where appropriate, direction, time horizon, commercial rationale, supporting physical indicators, and principal risks and invalidating conditions.
+- Keep qualitative Panamax commentary where reliable quantitative prices are unavailable.
+- The freight snapshot shows only independently verifiable assessments, initially the BDI and Capesize 182 5TC, each with its exact observation date and source.
+- Never fill missing benchmarks with estimates.
+
+### Priority 6: The Call Ledger
+- A permanent record of published freight market calls. For objectively scoreable calls record: publication date, market and benchmark, direction, evaluation horizon, predefined success criterion, baseline observation, commercial rationale, confidence, final outcome and supporting source.
+- Statuses: pending, correct, incorrect, unscorable. Only objectively resolved calls count in aggregate accuracy statistics.
+- Never edit calls after publication, redefine success criteria or remove unsuccessful predictions.
+- Start simple: structured content files that fit the existing site architecture. Link it with the weekly research archive.
+- Call rules:
+  - Baseline = the latest benchmark close published before the note is posted.
+  - One standard scored call per note: Capesize (182 5TC), horizon about 2 weeks, success band +/-5%.
+  - Before the first scored call, fix in writing the exact evaluation date for "about 2 weeks" and how a move inside the +/-5% band scores.
+
+### Priority 7: Preserve Tonnage Watch
+- Place it under Trade Flows > Chokepoints as a dedicated Panama bulker queue monitor, keeping its existing functionality.
+- Verify data usage terms before public deployment (Open Waters: each source has its own terms; AISHub restricts passing on positions from 1 Jan 2027).
+- Document clearly the definition of waiting vessels, observation dates and coverage limits.
+- Current build: `tonnage_watch.py` plus the tonnage-watch workflow (see How it runs). Source: Open Waters AIS, `wss://ais.openwaters.io/v0/stream`, coastal receivers only. Region: Panama (a 60-minute `coverage_test.py` run in Dec 2026 heard nothing off Guinea). Bulker rule v1: AIS type 70 to 79, length 180 to 240m, beam up to 33m, labelled "bulk carriers (estimated)", classified against the ships file; a ship missing a detail the rule needs is unclassified, never guessed. Upgrade to a small VPS only if needed.
+
+### Priority 8: Conditional bauxite investigation
+- Briefly assess Guinea bauxite export coverage. If PortWatch materially misses offshore loadings and cannot support a representative indicator, drop the feature for now.
+- Never add an incomplete commodity series just to widen coverage.
+
+### Implementation principles
+- Work incrementally. Reuse existing code and infrastructure. Preserve the existing design.
+- The commercial view comes before generic research commentary.
+- Never invent missing market data. Never conceal unsuccessful market calls.
+- No unnecessary architectural changes. No paid data subscriptions.
+- Make the site more commercially useful, historically informative and accountable without much more operating complexity.
+
+### Later (not in the current roadmap)
+- Ballaster tracking: with coastal-only AIS, detect low-draught departures from China and Singapore plus broadcast destinations.
