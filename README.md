@@ -95,6 +95,16 @@ python -m pip install -r requirements.txt
   `.env` (gitignored).
 - `main.py` and `chart.py`: original scripts, preserved unchanged.
 
+## Data sources
+
+- **IMF PortWatch** (UN Global Platform): public ArcGIS API, no key. Daily port
+  and chokepoint estimates built from ship tracking. Feeds everything on the
+  site. Credit: "Source: IMF PortWatch, UN Global Platform."
+- **Open Waters AIS** (https://openwaters.io/ais/): live AIS stream used by the
+  Panama tonnage watch (`tonnage_watch.py`). Not shown on the site yet; each
+  source in it has its own terms. Credit: "Contains information from the Open
+  Waters AIS volunteer database. Data: AISHub contributors."
+
 ## Data and calculations
 
 - Download daily IMF PortWatch records since January 2025, paginated at 1,000
