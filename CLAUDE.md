@@ -156,6 +156,7 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
 - Verify data usage terms before public deployment (Open Waters: each source has its own terms; AISHub restricts passing on positions from 1 Jan 2027).
 - Document clearly the definition of waiting vessels, observation dates and coverage limits.
 - Current build: `tonnage_watch.py` plus the tonnage-watch workflow (see How it runs). Source: Open Waters AIS, `wss://ais.openwaters.io/v0/stream`, coastal receivers only. Region: Panama (a 60-minute `coverage_test.py` run in Dec 2026 heard nothing off Guinea). Bulker rule v1: AIS type 70 to 79, length 180 to 240m, beam up to 33m, labelled "bulk carriers (estimated)", classified against the ships file; a ship missing a detail the rule needs is unclassified, never guessed. Upgrade to a small VPS only if needed.
+- Credit line, shown wherever Tonnage Watch data appears: "Contains information from the Open Waters AIS volunteer database. Data: AISHub contributors."
 
 ### Priority 8: Conditional bauxite investigation
 - Briefly assess Guinea bauxite export coverage. If PortWatch materially misses offshore loadings and cannot support a representative indicator, drop the feature for now.
