@@ -40,8 +40,9 @@ Method (do not change without asking):
 - PortWatch publishes weekly on Tuesdays. Port data ends ~4 days before release, routes ~2 days.
 
 Caveats to keep on the site and in notes:
-- PortWatch figures are estimates. They understated Port Hedland by ~13% vs official (Oct 2026) and overstated China's fall (~-9% vs customs ~-5%). Trust direction more than exact size.
-- Route counts are dry bulk carriers only, all sizes, laden and in ballast. Say "bulkers", never "ships" or "Capesizes". Capesizes cannot transit Panama.
+- On the page, one general line: PortWatch figures are modelled estimates from ship tracking; read them for direction and timing more than exact size. No accuracy percentages on the page.
+- On the methodology page only, as dated single comparisons with their figures: Port Hedland, Oct 2026, PortWatch about 13% below the official figure; China, Oct 2026, PortWatch dry bulk imports about -9% year on year vs China customs iron ore -5.1% and coal -5.5%. Do not generalise them into a standing error range.
+- Route counts are dry bulk carriers only, all sizes, laden and in ballast. Say "bulkers", never "ships" or "Capesizes". Capesizes can't transit Panama fully laden.
 
 ## Rules
 
@@ -68,7 +69,7 @@ What sets it apart:
 
 Keep the existing design identity and everything that works. Work through the priorities in order.
 
-**Next session: start Priority 2.** Priority 1 was started on 14 Dec 2026 (audit first). For Priority 2: cache history in the repo and fetch only recent weeks, using server-side daily totals (`outStatistics` with `groupByFieldsForStatistics`) to cut the request count.
+**Next session: Priority 2, with the Priority 1 fixes alongside it** so the page can be rebuilt and checked from the cache. Priority 1's audit was done on 14 Dec 2026 (findings and decisions below). For Priority 2: cache history in the repo and fetch only recent weeks, using server-side daily totals (`outStatistics` with `groupByFieldsForStatistics`) to cut the request count.
 
 ### Priority 1: Strengthen the foundations
 - Audit and correct existing calculations, terminology and methodology.
@@ -77,7 +78,7 @@ Keep the existing design identity and everything that works. Work through the pr
 - Separate data observation dates from website refresh timestamps.
 - Remove unsupported causal claims and estimation accuracy statements.
 - Preserve Tonnage Watch and all working functionality.
-- Keep Tonnage Watch privately accessible until Open Waters' usage terms are verified.
+- Keep Tonnage Watch off the site until Open Waters' usage terms are confirmed. Its counts-only snapshots may stay on the `tonnage-data` branch meanwhile.
 
 Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). The numbers were not recomputed from the API because PortWatch was rate-limited; do that once the Priority 2 cache exists, which also lets the page be rebuilt and checked without calling PortWatch.
 - Dates:
@@ -104,11 +105,11 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
   - IRON_CAPTION's tonne-mile point (Brazil about 3x Pilbara's distance to China) is sound but should cite documented distances (Priority 4).
 - Rates box: "Baltic Exchange, as publicly reported, Friday close" has no exact observation date. C3 is outside the Priority 5 set (BDI and Capesize 182 5TC).
 - Leftover code: `content.IRON_DEK` is unused. `data.weekly_comparison` (used by charts.py) and `data.reading` (tests only) belong to the old weekly method.
-- Decisions needed before fixing:
-  - The "Caveats to keep on the site" below include accuracy figures that this priority says to remove.
-  - "Privately accessible" Tonnage Watch vs the public counts-only `tonnage-data` branch.
-  - "Capesizes cannot fit through Panama": a standard Capesize fits the Neopanamax locks dimensionally; laden draught is the limit. Check before keeping.
-  - The headline rule above is a method change; ask first.
+- Decisions (Adam, 14 Dec 2026):
+  - Accuracy: the page keeps one general "estimates, read for direction" line. The Port Hedland and China checks move to the methodology page as dated single comparisons with their figures (see Caveats). Remove the 10-15% range and `context_figures` accuracy numbers.
+  - Tonnage Watch: counts may stay on the `tonnage-data` branch for now; nothing from it on the site until Open Waters' terms are confirmed.
+  - Panama wording: "Capesizes can't transit Panama fully laden".
+  - Headlines lead with the 28-day year-on-year move; the last-7-days move becomes the secondary line (replaces the >10% switch in `dbm_style.finding`).
 
 ### Priority 2: Resolve historical data infrastructure
 - Retrieve available historical PortWatch observations once, respecting API limits.
@@ -142,10 +143,13 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
 - Statuses: pending, correct, incorrect, unscorable. Only objectively resolved calls count in aggregate accuracy statistics.
 - Never edit calls after publication, redefine success criteria or remove unsuccessful predictions.
 - Start simple: structured content files that fit the existing site architecture. Link it with the weekly research archive.
-- Call rules:
-  - Baseline = the latest benchmark close published before the note is posted.
-  - One standard scored call per note: Capesize (182 5TC), horizon about 2 weeks, success band +/-5%.
-  - Before the first scored call, fix in writing the exact evaluation date for "about 2 weeks" and how a move inside the +/-5% band scores.
+- Call rules (fixed 14 Dec 2026):
+  - One standard scored call per note, on the Capesize 182 5TC.
+  - Baseline = the latest Capesize 5TC close published before the note is posted.
+  - Outcome = the close 10 trading days after the baseline close; if there is no close that day, the next available close.
+  - Three possible outcomes, from the change between baseline and outcome: Up = above +5%; Down = below -5%; Flat = within +/-5% (inclusive).
+  - A call is correct only if the outcome matches the called direction (Up, Down or Flat); otherwise incorrect.
+  - Record a source link for both the baseline and the outcome close.
 
 ### Priority 7: Preserve Tonnage Watch
 - Place it under Trade Flows > Chokepoints as a dedicated Panama bulker queue monitor, keeping its existing functionality.
