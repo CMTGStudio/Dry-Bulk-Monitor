@@ -11,10 +11,12 @@ Panama Canal approaches for a few minutes, then:
   ships whose details are not known yet.
 
 Ships are classified against the ships file, not only against what arrived in this
-run. Snapshots hold counts only, never positions.
+run. Snapshots hold counts and timestamps only. The ships file holds ship-level data
+(names, types, dimensions), so it is never published: in CI it lives in the GitHub
+Actions cache, and locally in the gitignored tonnage_data folder.
 
-Run:  python tonnage_watch.py                       (6 minutes, writes to tonnage_data/panama)
-      python tonnage_watch.py --minutes 3 --data-dir data/panama
+Run:  python tonnage_watch.py                       (10 minutes, writes to tonnage_data/panama)
+      python tonnage_watch.py --minutes 3 --data-dir data/panama --ships-file cache/ships.json
 Needs AIS_TOKEN (an Open Waters personal token) in .env or the environment.
 """
 
@@ -33,6 +35,9 @@ from ais_stream import connect, token, user_agent
 USER_AGENT = user_agent("tonnage-watch")
 ROOT = Path(__file__).resolve().parent
 DEFAULT_DATA_DIR = ROOT / "tonnage_data" / "panama"
+# Snapshots are only comparable at a fixed listen time. In the 60-minute coverage test,
+# 10 minutes heard about 90% of the hour's vessels; a 3-minute run heard far fewer.
+DEFAULT_MINUTES = 10.0
 
 # Panama Canal approaches, Balboa (Pacific) to Colon (Atlantic): south, west, north, east.
 BOX = (8.4, -80.2, 9.7, -79.3)
@@ -337,14 +342,17 @@ def describe(snapshot):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Panama tonnage watch snapshot.")
-    parser.add_argument("--minutes", type=float, default=6.0)
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--minutes", type=float, default=DEFAULT_MINUTES)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
+                        help="Where snapshots go (published in CI: counts only).")
+    parser.add_argument("--ships-file", type=Path, default=None,
+                        help="Private ships file (default: DATA_DIR/ships.json; CI keeps it in the Actions cache).")
     args = parser.parse_args(argv)
 
     api_key = token()
     if not api_key:
         sys.exit("AIS_TOKEN is not set. Add AIS_TOKEN=<your Open Waters token> to .env.")
-    ships_path = args.data_dir / "ships.json"
+    ships_path = args.ships_file or args.data_dir / "ships.json"
     started_at = datetime.now(timezone.utc).replace(microsecond=0)
     watch = Watch(load_ships(ships_path), started_at.date().isoformat())
     print(f"Listening on the Panama approaches for {args.minutes:g} minutes...", flush=True)
@@ -358,7 +366,7 @@ def main(argv=None):
     save_ships(ships_path, watch.ships)
     save_snapshot(args.data_dir, snapshot)
     print(describe(snapshot))
-    print(f"Saved {args.data_dir / 'latest.json'} and {ships_path}")
+    print(f"Saved {args.data_dir / 'latest.json'} (counts) and {ships_path} (ships file, private)")
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import tonnage_watch as tw
 
@@ -100,6 +101,80 @@ class ClassifyTests(unittest.TestCase):
         self.assertFalse(tw.is_waiting(0.0, tw.MOORED))
         self.assertFalse(tw.is_waiting(8.0, 0))
         self.assertFalse(tw.is_waiting(None, 0))
+
+
+class RuleExampleTests(unittest.TestCase):
+    """Real-world examples, run the way a live run sees them: AIS message -> ships file
+    -> classification."""
+
+    def classify_from_messages(self, *messages):
+        watch = tw.Watch({}, DAY)
+        for msg in messages:
+            watch.handle(msg)
+        return tw.classify(watch.ships["100"])
+
+    def test_366m_container_ship_like_ym_worth_is_not_a_bulker(self):
+        # 366m x 51m. Container ships often broadcast a cargo type (70 to 79), so the
+        # size has to rule it out, and it does: too long and too wide.
+        for ship_type in (70, 71, 79):
+            with self.subTest(ship_type=ship_type):
+                kind = self.classify_from_messages(static(100, "YM WORTH", ship_type, (300, 66, 25, 26)))
+                self.assertEqual(kind, "other")
+
+    def test_229m_by_32m_cargo_ship_is_a_bulker(self):
+        kind = self.classify_from_messages(static(100, "SUPRAMAX", 70, (190, 39, 16, 16)))
+        self.assertEqual(kind, "bulk_carrier")
+
+    def test_ship_with_no_size_data_yet_is_unclassified(self):
+        # Heard only by position so far: no static message yet.
+        self.assertEqual(self.classify_from_messages(position(100, ATLANTIC)), "unclassified")
+        # Static message with a cargo type but dimensions sent as 0 (AIS "not available").
+        self.assertEqual(
+            self.classify_from_messages(static(100, "NO SIZE", 70, (0, 0, 0, 0))), "unclassified",
+        )
+
+    def test_tankers_ais_type_80_to_89_are_not_bulkers(self):
+        # Type alone rules a tanker out, even at bulker size or with no size data yet.
+        for ship_type in (80, 84, 89):
+            with self.subTest(ship_type=ship_type):
+                self.assertEqual(
+                    self.classify_from_messages(static(100, "TANKER", ship_type, (190, 39, 16, 16))),
+                    "other",
+                )
+                self.assertEqual(
+                    self.classify_from_messages(static(100, "TANKER", ship_type, (0, 0, 0, 0))),
+                    "other",
+                )
+
+
+class PrivacyTests(unittest.TestCase):
+    def test_a_run_keeps_the_ships_file_out_of_the_published_folder(self):
+        async def fake_listen(watch, minutes, api_key):
+            watch.handle(static(123456789, "PRIVATE NAME", 70, (190, 39, 16, 16)))
+            watch.handle(position(123456789, PACIFIC, sog=0.0, status=1, name="PRIVATE NAME"))
+            return minutes
+
+        with tempfile.TemporaryDirectory() as temporary:
+            published = Path(temporary) / "data" / "panama"
+            private = Path(temporary) / "ships-cache" / "ships.json"
+            with patch.object(tw, "listen", fake_listen), patch.object(tw, "token", return_value="t"):
+                tw.main(["--data-dir", str(published), "--ships-file", str(private)])
+
+            self.assertEqual(tw.load_ships(private)["123456789"]["name"], "PRIVATE NAME")
+            month = datetime.now(timezone.utc).strftime("%Y-%m")
+            published_files = sorted(p.relative_to(published).as_posix() for p in published.rglob("*") if p.is_file())
+            self.assertEqual(published_files, ["latest.json", f"snapshots/{month}.jsonl"])
+            for path in published.rglob("*"):
+                if path.is_file():
+                    text = path.read_text()
+                    self.assertNotIn("PRIVATE NAME", text)
+                    self.assertNotIn("123456789", text)
+            latest = json.loads((published / "latest.json").read_text())
+            self.assertEqual(latest["totals"]["bulk_carriers_estimated"], 1)
+            self.assertEqual(latest["listened_minutes"], 10)
+
+    def test_default_listen_time_is_10_minutes(self):
+        self.assertEqual(tw.DEFAULT_MINUTES, 10)
 
 
 class WatchTests(unittest.TestCase):
