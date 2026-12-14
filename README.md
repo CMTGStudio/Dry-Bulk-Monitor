@@ -83,8 +83,13 @@ python -m pip install -r requirements.txt
 - `charts.py`, `dbm_style.py`, `content.py`: shared figures, branding and text.
 - `site_data.py`, `social_image.py`, `static_layout.css`: static export helpers.
 - `market_view.py`, `market_view.json`: the hand-edited weekly view and rates.
-- `coverage_test.py`: AIS coverage test for the tonnage watch. Reads `AIS_TOKEN`
-  from `.env` (gitignored).
+- `tonnage_watch.py`: Panama tonnage watch. Listens to Open Waters AIS for a few
+  minutes and writes an aggregate snapshot and a ships file. In CI it runs every 30
+  minutes (`.github/workflows/tonnage-watch.yml`) and commits to the `tonnage-data`
+  branch. Not shown on the site yet.
+- `coverage_test.py`: AIS coverage test used to pick the tonnage watch region.
+- `ais_stream.py`: shared Open Waters connection settings. Reads `AIS_TOKEN` from
+  `.env` (gitignored).
 - `main.py` and `chart.py`: original scripts, preserved unchanged.
 
 ## Data and calculations

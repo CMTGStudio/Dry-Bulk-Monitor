@@ -14,30 +14,15 @@ next to this script (gitignored) or from the environment.
 import asyncio
 import csv
 import json
-import os
-import ssl
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
-import certifi
 import websockets
-from dotenv import load_dotenv
 
-# Variables already set in the environment win over .env.
-load_dotenv(Path(__file__).with_name(".env"))
+from ais_stream import connect, token, user_agent
 
-# Open Waters speaks the same format aisstream.io used, so only the address changes.
-API_URL = os.environ.get("AIS_URL", "wss://ais.openwaters.io/v0/stream")
-
-# Open Waters asks every client to name itself with an app, version and a URL or email.
-# Update the URL with SITE_URL in build_site.py when the custom domain goes live.
-USER_AGENT = "dry-cargo-ledger-coverage-test/1.0 (https://drycargoledger.vercel.app)"
-
-# Verify TLS against certifi's CA bundle: python.org builds on macOS ship without
-# system certificates, which otherwise fails with CERTIFICATE_VERIFY_FAILED.
-SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+USER_AGENT = user_agent("coverage-test")
 
 # Areas to watch: name -> (south lat, west lon, north lat, east lon)
 REGIONS = {
@@ -149,10 +134,7 @@ async def run(minutes, api_key):
             writer.writerow(["time_utc", "mmsi", "name", "region", "lat", "lon", "sog", "nav_status"])
         while time.time() < end:
             try:
-                async with websockets.connect(
-                    API_URL, ping_interval=20, user_agent_header=USER_AGENT,
-                    ssl=SSL_CONTEXT if API_URL.startswith("wss://") else None,
-                ) as ws:
+                async with connect(USER_AGENT) as ws:
                     await ws.send(json.dumps(subscription))  # must be sent within 3 seconds
                     print("Connected. Listening...", flush=True)
                     while time.time() < end:
@@ -182,7 +164,7 @@ async def run(minutes, api_key):
 
 def main():
     minutes = float(sys.argv[1]) if len(sys.argv) > 1 else 60
-    api_key = os.environ.get("AIS_TOKEN")
+    api_key = token()
     if not api_key:
         sys.exit("AIS_TOKEN is not set. Add AIS_TOKEN=<your Open Waters token> to .env.")
     print(f"Running coverage test for {minutes:.0f} minutes...", flush=True)

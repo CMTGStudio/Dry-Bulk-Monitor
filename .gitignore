@@ -68,3 +68,6 @@ Thumbs.db
 # AIS coverage test output (coverage_test.py)
 coverage_positions.csv
 coverage_summary.txt
+
+# Local tonnage watch output (tonnage_watch.py); CI writes to the tonnage-data branch
+tonnage_data/

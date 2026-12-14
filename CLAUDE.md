@@ -11,8 +11,9 @@ Weekly dry bulk market intel, published as a static website and a LinkedIn note 
 - `build_site.py` pulls IMF PortWatch data and writes `site/index.html`, `site/data.json` and `site/og.png` (helpers in `content.py`, `site_data.py`; styling in `dbm_style.py`; tests in `tests/`).
 - `.github/workflows/build-site.yml` runs the build three times a day (06:17, 14:07, 18:17 UTC), and on pushes to main that touch `market_view.json`, a root `*.py` file or `requirements.txt`, then commits `site/` as github-actions[bot] if it changed. Python 3.14.
 - Vercel (Hobby, preset "Other", root directory `site`) deploys every push to main.
+- `.github/workflows/tonnage-watch.yml` runs `tonnage_watch.py` every 30 minutes (needs the `AIS_TOKEN` repo secret; without it the job skips with a warning). It listens to Open Waters AIS on the Panama approaches for 10 minutes and commits a snapshot of counts and timestamps to the public `tonnage-data` branch, never to main. The ships file (names, types, dimensions by MMSI) is ship-level data, so it lives only in the GitHub Actions cache (lost if unused for 7 days; it then refills) and is never committed. Nothing from it is on the site yet.
 - `market_view.json` is hand-edited weekly: `week_of`, three `view` lines, and `rates` (label, value, unit, change_pct; `null` hides the w/w line).
-- `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it, and the URL in `USER_AGENT` in coverage_test.py, when the custom domain goes live.
+- `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it, and `CONTACT_URL` in ais_stream.py (the AIS User-Agent), when the custom domain goes live.
 
 Run locally: `python build_site.py`, then open `site/index.html` in a browser.
 
@@ -55,6 +56,6 @@ Caveats to keep on the site and in notes:
 
 ## Next up
 
-1. Tonnage watch (live AIS). Source: Open Waters AIS, `wss://ais.openwaters.io/v0/stream` (aisstream-compatible format), coastal receivers only. First run `coverage_test.py` (needs `pip install -r requirements.txt` and AIS_TOKEN in `.env`) on the Guinea and Panama boxes to choose a region. Preferred hosting: a GitHub Actions job every ~30 minutes that listens for a few minutes and writes a snapshot to a separate data branch (avoids Vercel deploy spam); upgrade to a small VPS only if needed.
+1. Tonnage watch (live AIS). Source: Open Waters AIS, `wss://ais.openwaters.io/v0/stream` (aisstream-compatible format), coastal receivers only. Region: Panama (a 60-minute `coverage_test.py` run in Dec 2026 heard nothing off Guinea). Built as `tonnage_watch.py` plus the tonnage-watch workflow (see How it runs). Bulker rule v1: AIS type 70 to 79, length 180 to 240m, beam up to 33m, labelled "bulk carriers (estimated)", classified against the ships file; a ship missing a detail the rule needs counts as unclassified, never guessed. Before anything goes on the site: check Open Waters' display terms (each source has its own; AISHub restricts passing on positions from 1 Jan 2027). Upgrade to a small VPS only if needed.
 2. Ballaster tracking (coming soon): with coastal-only AIS, detect low-draught departures from China and Singapore plus broadcast destinations.
 3. Daily Baltic rates on the site (licensing: Baltic data is paid; look at free headline sources or EEX).
