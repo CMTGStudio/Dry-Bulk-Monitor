@@ -79,6 +79,37 @@ Keep the existing design identity and everything that works. Work through the pr
 - Preserve Tonnage Watch and all working functionality.
 - Keep Tonnage Watch privately accessible until Open Waters' usage terms are verified.
 
+Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). The numbers were not recomputed from the API because PortWatch was rate-limited; do that once the Priority 2 cache exists, which also lets the page be rebuilt and checked without calling PortWatch.
+- Dates:
+  - Iron ore section says "Data to 04 December" (max of Pilbara and Brazil), but Brazil ends 3 Dec. Show each series' own date.
+  - Masthead "Ports to 4 Dec" is the latest of the port series; Hay Point and Brazil end 3 Dec.
+  - Footer "Updated <time>" is the page build time, not a data date; it reads as if the data changed. Label it as a page refresh, next to the data dates.
+  - data.json: `week_ending`, `complete_week_to` and `dates.ports_week_ending` hold daily anchor dates (leftovers from the old weekly method). `updated_at_utc` is the build time.
+- Headlines: `dbm_style.finding` switches to the 7-day vs previous 7-day move when it exceeds 10% ("down 14% on last week"). That puts the noisiest number in the headline (Panama is about 21 vs 26 transits). The routes section also picks its subject by the biggest year-on-year move, then reports the 7-day move.
+- Terminology:
+  - "on last week" / "vs last week" means the last 7 days vs the 7 before; say so.
+  - "24 bulkers" for Panama is transits per week (28-day total / 4), not distinct ships.
+  - "Steelmaking coal" for Hay Point is all dry bulk exports there (mostly met coal).
+- Proxy definitions: every port series is PortWatch's modelled `export_dry_bulk` (or `import_dry_bulk`) for those ports, all dry bulk cargoes, not one commodity:
+  - Pilbara: mostly iron ore.
+  - Brazil: likely includes grain at Itaqui and Tubarao (seasonal), not confirmed.
+  - China: all dry bulk imports.
+  - Define each proxy and its source on the page.
+- Unsupported claims or accuracy statements on the page:
+  - FOOTER "run roughly 10-15% below official port figures" is generalised from one Port Hedland check.
+  - CHINA_CAPTION's customs comparison, and "arrivals lagging exports usually mean more ships at sea or waiting".
+  - COAL_CAPTION "points to healthier demand across sizes".
+  - ROUTES_CAPTION "fewer Panama transits push cargoes onto longer routes ... tends to support rates", which the market view itself contradicts ("some has dropped away").
+  - data.json `context_figures` (customs comparison and the 10-15% range).
+  - IRON_CAPTION's tonne-mile point (Brazil about 3x Pilbara's distance to China) is sound but should cite documented distances (Priority 4).
+- Rates box: "Baltic Exchange, as publicly reported, Friday close" has no exact observation date. C3 is outside the Priority 5 set (BDI and Capesize 182 5TC).
+- Leftover code: `content.IRON_DEK` is unused. `data.weekly_comparison` (used by charts.py) and `data.reading` (tests only) belong to the old weekly method.
+- Decisions needed before fixing:
+  - The "Caveats to keep on the site" below include accuracy figures that this priority says to remove.
+  - "Privately accessible" Tonnage Watch vs the public counts-only `tonnage-data` branch.
+  - "Capesizes cannot fit through Panama": a standard Capesize fits the Neopanamax locks dimensionally; laden draught is the limit. Check before keeping.
+  - The headline rule above is a method change; ask first.
+
 ### Priority 2: Resolve historical data infrastructure
 - Retrieve available historical PortWatch observations once, respecting API limits.
 - Cache historical datasets locally or in the repo, subject to data permissions and practical file sizes.
