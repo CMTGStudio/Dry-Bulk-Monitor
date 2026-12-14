@@ -31,12 +31,25 @@ times a day and on pushes to main that change `market_view.json`, a root `*.py`
 file or `requirements.txt`; Vercel deploys each commit. The folder can be
 regenerated on any host with Python and `requirements.txt` installed.
 
+If PortWatch is refusing requests ("Too many requests"), rebuild from the PortWatch
+data already in `site/data.json`, unchanged, with no PortWatch calls:
+
+```bash
+python build_site.py --reuse-data
+```
+
+Either way the build reads the latest Tonnage Watch snapshot from the
+`tonnage-data` branch with `git fetch`, so it needs the repository's git remote.
+`TONNAGE_SNAPSHOT_FILE=path/to/latest.json` reads a local snapshot instead.
+
 ### JSON data contract
 
 `data.json` (`schema_version` 1) holds the UTC build time (`updated_at_utc`),
 the latest port and route dates (`dates`), the method settings (`method`), the
 PortWatch source URLs (`sources`), the at-a-glance cards (`at_a_glance`), the
-hand-edited `market_view`, section headlines (`sections`), the caveat figures
+hand-edited `market_view`, section headlines (`sections`), the Tonnage Watch
+counts and timestamps (`tonnage_watch`: `taken_at_utc`, `listened_minutes`,
+`totals` and `by_zone` counts, `credit`; null if no snapshot), the caveat figures
 quoted in captions (`context_figures`), `public_site_url`, and all seven
 measures under `series`: `pilbara`, `brazil`, `hay_point`, `china`, `cape`,
 `suez` and `panama`.
@@ -86,7 +99,8 @@ python -m pip install -r requirements.txt
 - `tonnage_watch.py`: Panama tonnage watch. Listens to Open Waters AIS for a few
   minutes and writes an aggregate snapshot and a ships file. In CI it runs every 30
   minutes (`.github/workflows/tonnage-watch.yml`) and commits to the `tonnage-data`
-  branch. Not shown on the site yet.
+  branch. The site's Tonnage watch section (`tonnage_site.py`) shows its counts and
+  timestamps.
 - `schedule_check.py`: lists how many scheduled runs of the site build and the
   tonnage watch actually fired in the last 24 hours (`--hours` to change), against
   how many were scheduled. Needs the GitHub CLI.
@@ -101,8 +115,9 @@ python -m pip install -r requirements.txt
   and chokepoint estimates built from ship tracking. Feeds everything on the
   site. Credit: "Source: IMF PortWatch, UN Global Platform."
 - **Open Waters AIS** (https://openwaters.io/ais/): live AIS stream used by the
-  Panama tonnage watch (`tonnage_watch.py`). Not shown on the site yet; each
-  source in it has its own terms. Credit: "Contains information from the Open
+  Panama tonnage watch (`tonnage_watch.py`) and the site's Tonnage watch section,
+  which shows counts and timestamps only (terms confirmed Dec 2026: credited
+  statistics may be displayed; raw ship positions may not be redistributed). Credit: "Contains information from the Open
   Waters AIS volunteer database. Data: AISHub contributors."
 
 ## Data and calculations

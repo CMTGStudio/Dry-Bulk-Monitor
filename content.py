@@ -3,6 +3,7 @@
 CHAIN = [
     ("iron-ore", "Iron ore"), ("coal", "Steelmaking coal"),
     ("china", "China imports"), ("routes", "Shipping routes"),
+    ("tonnage-watch", "Tonnage watch"),
 ]
 FOOTER = (
     "Source: IMF PortWatch, UN Global Platform. Estimated volumes from ship "

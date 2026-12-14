@@ -26,6 +26,18 @@ body { margin: 0; line-height: 1.6; }
 .dbm-sources summary:focus-visible { outline: 1px solid var(--hair); outline-offset: -2px; }
 .dbm-sources p { margin: 0; padding: 0 18px 14px; font-size: 14px; color: var(--ink-2); }
 .dbm-updated { flex-basis: 100%; font-size: 12px; }
+.dbm-tonnage { margin-top: 8px; }
+.dbm-table-wrap { overflow-x: auto; margin: 12px 0 4px; }
+.dbm-table { width: 100%; border-collapse: collapse; font-family: var(--text); font-size: 14px;
+  color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dbm-table caption { caption-side: top; text-align: left; padding: 0 0 6px; font-size: 12px; color: var(--muted); }
+.dbm-table th, .dbm-table td { padding: 8px 10px; border-bottom: 1px solid var(--hair); text-align: right; vertical-align: top; }
+.dbm-table th:first-child, .dbm-table td:first-child { text-align: left; }
+.dbm-table th { font-family: var(--display); font-weight: 600; font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted); }
+.dbm-table td span { color: var(--muted); }
+.dbm-table tr.dbm-total td { font-weight: 600; color: var(--ink); border-bottom: 0; }
+.dbm-static .dbm-credit { margin-top: 10px; font-size: 12.5px; }
 @media (max-width: 640px) {
   .dbm-two, .dbm-three, .dbm-split { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .dbm-lock { gap: 10px; }
@@ -39,6 +51,10 @@ body { margin: 0; line-height: 1.6; }
   .dbm-static .dbm-chain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
   .dbm-static .dbm-chain a + a::before { content: none; display: none; }
   .dbm-static .dbm-issue-desktop { display: none; }
+  .dbm-table { font-size: 13px; }
+  .dbm-table th, .dbm-table td { padding: 7px 5px; }
+  .dbm-table th { font-size: 10px; letter-spacing: .04em; }
+  .dbm-static .dbm-tonnage-cards .dbm-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .dbm-static .dbm-issue-mobile { display: inline; font-size: 11.5px; letter-spacing: .03em; text-transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {

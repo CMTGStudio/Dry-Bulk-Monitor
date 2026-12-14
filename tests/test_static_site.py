@@ -61,7 +61,7 @@ class StaticSiteTests(unittest.TestCase):
             attrs["id"] for _, attrs in self.document.tags
             if attrs.get("class") == "dbm-sec"
         }
-        self.assertEqual(anchors, {"iron-ore", "coal", "china", "routes"})
+        self.assertEqual(anchors, {"iron-ore", "coal", "china", "routes", "tonnage-watch"})
         self.assertEqual(self.html.count('class="plotly-graph-div"'), 7)
         summary = self.html.split('class="dbm-cards fit"', 1)[1].split('id="iron-ore"', 1)[0]
         self.assertEqual(summary.count('class="dbm-card"'), 4)
@@ -125,6 +125,8 @@ class StaticSiteTests(unittest.TestCase):
             (output / "favicon.ico").write_bytes(b"unused icon")
             (output / "keep.txt").write_text("Keep unrelated files.")
             with patch("build_site.load_measures", return_value=self.measures), patch(
+                "tonnage_site.load_snapshot", return_value=None,
+            ), patch(
                 "build_site.render_og",
                 side_effect=lambda average, destination: destination.write_bytes(b"test image"),
             ):

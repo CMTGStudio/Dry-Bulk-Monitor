@@ -520,7 +520,7 @@ def footer_html(updated_at=None):
     return f"""
 <div class="dbm-foot">
 <div class="dbm-lock">{_mark_svg(18)}<span class="dbm-word">{b['name']}</span></div>
-<div>Weekly market intel by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform</div>
+<div>Weekly market intel by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform; live vessel positions from Open Waters AIS</div>
 {updated}
 </div>
 """

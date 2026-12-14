@@ -24,10 +24,11 @@ from content import (
 from data import PORTS
 from site_data import (
     CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, export_snapshot, load_measures,
-    trailing_comparison, trailing_reading,
+    measures_from_export, trailing_comparison, trailing_reading,
 )
 from social_image import render_og
 from market_view import load_market_view
+import tonnage_site
 
 SITE_URL = "https://drycargoledger.vercel.app"
 ROOT = Path(__file__).resolve().parent
@@ -174,6 +175,13 @@ def page_body(measures, snapshot, generated_at):
         + history_note(measures[key]) + "</div>" for key in ["cape", "suez", "panama"]
     ) + "</div>")
     parts.append(ui.caption_html(ROUTES_CAPTION))
+    tonnage = snapshot.get("tonnage_watch")
+    parts.append(ui.section_html(
+        "tonnage-watch", 5, "Tonnage watch",
+        tonnage_site.headline(tonnage), tonnage_site.dek(tonnage),
+    ))
+    parts.append('<div class="dbm-tonnage">' + tonnage_site.body_html(tonnage, generated_at) + "</div>")
+    parts.append(tonnage_site.credit_html())
     parts.append(
         '<details class="dbm-sources"><summary>Sources and method</summary>'
         f"<p>{escape(FOOTER)}</p><p>{escape(STATIC_METHOD)}</p></details>"
@@ -255,7 +263,7 @@ def print_series_summary(measures):
         )
 
 
-def build(output=ROOT / "site", site_url=None):
+def build(output=ROOT / "site", site_url=None, reuse_data=False):
     site_url = site_url or SITE_URL
     if site_url:
         parsed = urlparse(site_url)
@@ -263,12 +271,23 @@ def build(output=ROOT / "site", site_url=None):
             raise ValueError("--site-url must be a complete http(s) public website URL.")
         site_url = site_url.rstrip("/") + "/"
     market_view = load_market_view()
-    measures = load_measures()
+    if reuse_data:
+        # PortWatch unavailable: rebuild from the last published data, unchanged.
+        previous = json.loads((Path(output) / "data.json").read_text(encoding="utf-8"))
+        measures = measures_from_export(previous)
+        print("Reusing PortWatch data from the last build (no PortWatch requests).", flush=True)
+    else:
+        measures = load_measures()
+    tonnage = tonnage_site.load_snapshot()
     print_series_summary(measures)
     generated_at = datetime.now(timezone.utc).replace(microsecond=0)
     snapshot = export_snapshot(measures, generated_at)
     snapshot["market_view"] = market_view
-    snapshot["sections"] = sections_metadata(measures)
+    snapshot["sections"] = sections_metadata(measures) + [{
+        "anchor": "tonnage-watch", "number": 5, "kicker": "Tonnage watch",
+        "headline": tonnage_site.headline(tonnage), "dek": tonnage_site.dek(tonnage),
+    }]
+    snapshot["tonnage_watch"] = tonnage
     snapshot["context_figures"] = {
         "china_customs_comparison_month": "2026-10",
         "portwatch_china_dry_bulk_year_on_year_pct_approx": -9,
@@ -316,8 +335,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "site")
     parser.add_argument("--site-url", help="Final public base URL, including any subdirectory.")
+    parser.add_argument(
+        "--reuse-data", action="store_true",
+        help="Rebuild from the PortWatch data in OUTPUT/data.json instead of calling PortWatch.",
+    )
     args = parser.parse_args()
-    build(args.output, args.site_url)
+    build(args.output, args.site_url, reuse_data=args.reuse_data)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ Weekly dry bulk market intel, published as a static website and a LinkedIn note 
 - `build_site.py` pulls IMF PortWatch data and writes `site/index.html`, `site/data.json` and `site/og.png` (helpers in `content.py`, `site_data.py`; styling in `dbm_style.py`; tests in `tests/`).
 - `.github/workflows/build-site.yml` runs the build three times a day (06:17, 14:07, 18:17 UTC), plus 15:23, 17:23, 19:23 and 21:23 UTC on Tuesdays as a safety net for the new PortWatch week, and on pushes to main that touch `market_view.json`, a root `*.py` file or `requirements.txt`, then commits `site/` as github-actions[bot] if it changed. Python 3.14.
 - Vercel (Hobby, preset "Other", root directory `site`) deploys every push to main.
-- `.github/workflows/tonnage-watch.yml` runs `tonnage_watch.py` every 30 minutes (needs the `AIS_TOKEN` repo secret; without it the job skips with a warning). It listens to Open Waters AIS on the Panama approaches for 10 minutes and commits a snapshot of counts and timestamps to the public `tonnage-data` branch, never to main. The ships file (names, types, dimensions by MMSI) is ship-level data, so it lives only in the GitHub Actions cache (lost if unused for 7 days; it then refills) and is never committed. Nothing from it is on the site yet.
+- `.github/workflows/tonnage-watch.yml` runs `tonnage_watch.py` every 30 minutes (needs the `AIS_TOKEN` repo secret; without it the job skips with a warning). It listens to Open Waters AIS on the Panama approaches for 10 minutes and commits a snapshot of counts and timestamps to the public `tonnage-data` branch, never to main. The ships file (names, types, dimensions by MMSI) is ship-level data, so it lives only in the GitHub Actions cache (lost if unused for 7 days; it then refills) and is never committed. The site's Tonnage watch section (`tonnage_site.py`, section 05) shows the latest snapshot's counts and timestamps, read at build time with `git fetch` of `tonnage-data`, with the Open Waters credit line directly under it.
 - GitHub's scheduled runs are best effort: in Dec 2026 they started hours late or were skipped. `python schedule_check.py` (needs `gh`) compares runs that fired in the last 24 hours with the slots scheduled, for both workflows.
 - `market_view.json` is hand-edited weekly: `week_of`, three `view` lines, and `rates` (label, value, unit, change_pct; `null` hides the w/w line).
 - `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it, and `CONTACT_URL` in ais_stream.py (the AIS User-Agent), when the custom domain goes live.
@@ -53,7 +53,7 @@ Caveats to keep on the site and in notes:
 
 ## Weekly routine
 
-- Tuesday afternoon: PortWatch lands; the Tuesday runs (15:23 to 21:23 UTC, plus 18:17) pick it up. If none has run by early evening, trigger the workflow manually. If the GitHub build is rate-limited by PortWatch, run `python build_site.py` locally and push `site/` instead (pull first as usual).
+- Tuesday afternoon: PortWatch lands; the Tuesday runs (15:23 to 21:23 UTC, plus 18:17) pick it up. If none has run by early evening, trigger the workflow manually. If the GitHub build is rate-limited by PortWatch, run `python build_site.py` locally and push `site/` instead (pull first as usual). If PortWatch refuses locally too, `python build_site.py --reuse-data` rebuilds from the PortWatch data already in `site/data.json`, unchanged, with no PortWatch calls.
 - Tuesday evening: check the numbers, update `market_view.json` with Friday's Baltic rates and a three-line view, build, push. Draft the note.
 - Wednesday 7 to 8am: post from the company page, site link in the first comment, reshare from Adam's profile within the hour.
 
@@ -78,7 +78,7 @@ Keep the existing design identity and everything that works. Work through the pr
 - Separate data observation dates from website refresh timestamps.
 - Remove unsupported causal claims and estimation accuracy statements.
 - Preserve Tonnage Watch and all working functionality.
-- Keep Tonnage Watch off the site until Open Waters' usage terms are confirmed. Its counts-only snapshots may stay on the `tonnage-data` branch meanwhile.
+- Tonnage Watch: Open Waters' terms confirmed 14 Dec 2026, and the section is on the site (counts and timestamps only).
 
 Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). The numbers were not recomputed from the API because PortWatch was rate-limited; do that once the Priority 2 cache exists, which also lets the page be rebuilt and checked without calling PortWatch.
 - Dates:
@@ -152,8 +152,8 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
   - Record a source link for both the baseline and the outcome close.
 
 ### Priority 7: Preserve Tonnage Watch
-- Place it under Trade Flows > Chokepoints as a dedicated Panama bulker queue monitor, keeping its existing functionality.
-- Verify data usage terms before public deployment (Open Waters: each source has its own terms; AISHub restricts passing on positions from 1 Jan 2027).
+- Place it under Trade Flows > Chokepoints as a dedicated Panama bulker queue monitor, keeping its existing functionality. Done 14 Dec 2026 as section 05, right after Shipping routes; move it under Trade Flows if that navigation is built.
+- Terms confirmed by Adam on 14 Dec 2026 (openwaters.io/ais/faq/license/): volunteer receiver data (ODbL) and AISHub both allow publicly displayed, credited statistics; raw ship-level positions can't be redistributed. Show counts and timestamps only: never ship names, MMSI numbers or positions.
 - Document clearly the definition of waiting vessels, observation dates and coverage limits.
 - Current build: `tonnage_watch.py` plus the tonnage-watch workflow (see How it runs). Source: Open Waters AIS, `wss://ais.openwaters.io/v0/stream`, coastal receivers only. Region: Panama (a 60-minute `coverage_test.py` run in Dec 2026 heard nothing off Guinea). Bulker rule v1: AIS type 70 to 79, length 180 to 240m, beam up to 33m, labelled "bulk carriers (estimated)", classified against the ships file; a ship missing a detail the rule needs is unclassified, never guessed. Upgrade to a small VPS only if needed.
 - Credit line, shown wherever Tonnage Watch data appears: "Contains information from the Open Waters AIS volunteer database. Data: AISHub contributors."

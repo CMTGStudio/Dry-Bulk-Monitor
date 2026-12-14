@@ -149,6 +149,37 @@ def load_measures() -> dict[str, Measure]:
     return measures
 
 
+def measures_from_export(snapshot: dict) -> dict[str, Measure]:
+    """Rebuild the measures from a previously exported data.json, without PortWatch.
+
+    The page only uses each measure's 28-day weekly rate, its 7-day total and its
+    anchor date, and data.json keeps all three for every day, so the PortWatch
+    figures come back exactly as they were published.
+    """
+    measures: dict[str, Measure] = {}
+    for key, item in snapshot["series"].items():
+        rows = item["weekly_series"]
+        index = pd.DatetimeIndex([pd.Timestamp(row["week_ending"]) for row in rows])
+        average = pd.Series(
+            [float("nan") if row["four_week_average"] is None else row["four_week_average"] for row in rows],
+            index=index, dtype=float,
+        )
+        weekly = pd.Series(
+            [float("nan") if row["weekly_total"] is None else row["weekly_total"] for row in rows],
+            index=index, dtype=float,
+        )
+        measures[key] = Measure(
+            key=key,
+            label=item["label"],
+            average=average,
+            weekly=weekly,
+            daily_data_to=pd.Timestamp(item["daily_data_to"]),
+            unit=item["average_unit"],
+            decimals=item["display_decimals"],
+        )
+    return measures
+
+
 def number(value):
     """Strict JSON has null for unavailable observations, never NaN/Infinity."""
     return None if pd.isna(value) or not math.isfinite(float(value)) else float(value)
@@ -216,7 +247,11 @@ def export_snapshot(measures, generated_at):
             "partial_upload_guard": "drop latest day on port tonnage series if under 50% of previous 14-day median",
             "missing_values": "null; not interpolated or treated as zero",
         },
-        "sources": {"ports": data.URL, "routes": data.CHOKEPOINT_URL},
+        "sources": {
+            "ports": data.URL,
+            "routes": data.CHOKEPOINT_URL,
+            "tonnage_watch": "Open Waters AIS (https://openwaters.io/ais/)",
+        },
         "at_a_glance": [
             {"key": "pilbara", "label": "Pilbara iron ore"},
             {"key": "hay_point", "label": "Hay Point coal"},
