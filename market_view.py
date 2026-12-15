@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 MARKET_VIEW_FILE = Path(__file__).resolve().parent / "market_view.json"
+DEFAULT_RATES_SOURCE = "Baltic Exchange, as publicly reported, Friday close."
 
 
 def load_market_view(path=MARKET_VIEW_FILE):
@@ -45,4 +46,7 @@ def load_market_view(path=MARKET_VIEW_FILE):
         change = rate.get("change_pct")
         if change is not None and (type(change) not in (int, float) or not math.isfinite(change)):
             raise ValueError("Rate change_pct must be a finite number or null.")
-    return {"week_of": week.isoformat(), "view": lines, "rates": rates}
+    source = content.get("rates_source", DEFAULT_RATES_SOURCE)
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("Market view rates_source must be non-empty text.")
+    return {"week_of": week.isoformat(), "view": lines, "rates": rates, "rates_source": source.strip()}

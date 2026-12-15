@@ -48,6 +48,17 @@ class MarketViewTests(unittest.TestCase):
             self.assertIn(text, html)
         self.assertIn("Baltic Exchange, as publicly reported, Friday close.", html)
 
+    def test_rates_source_replaces_default_line(self):
+        self.content["rates_source"] = "Closes of Tue 15 Dec 2026. Baltic Exchange, as reported by Trading Economics."
+        self.write()
+        html = ui.market_view_html(load_market_view(self.path))
+        self.assertIn("Closes of Tue 15 Dec 2026.", html)
+        self.assertNotIn("Friday close", html)
+        self.content["rates_source"] = "  "
+        self.write()
+        with self.assertRaises(ValueError):
+            load_market_view(self.path)
+
     def test_null_change_pct_hides_wow_line_and_non_integer_rate_shows_one_decimal(self):
         self.content["rates"] = [
             {"label": "C5", "value": 10.45, "unit": "$/t", "change_pct": None},

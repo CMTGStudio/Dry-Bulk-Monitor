@@ -1,13 +1,13 @@
 {
-  "week_of": "2026-12-07",
+  "week_of": "2026-12-14",
   "view": [
-    "Panama cuts Neopanamax draft to 49ft from 27 Dec after a record-dry November, weeks after restoring 50ft. Dry bulk transits already running about 40% below last year.",
-    "Not a simple diversion story: Suez is down about 26% and the Cape of Good Hope about 14%. Some trade is taking longer routes, some has dropped away.",
-    "Capes recovered through the week, led by the Pacific, with Pilbara volumes still about 9% below last year. Lighter Panama loadings from 27 Dec are mildly supportive for Panamax into January."
+    "Capes: steady, with a downside bias. The Pacific eased as ballasters rebuilt and C5 slipped to around $14.50. In the South Atlantic, January demand has moved to second-half dates.",
+    "The BCI has barely moved since last Thursday's 4.3% drop. Longer Port Hedland waits and long-haul Guinean bauxite should slow the tonnage build.",
+    "Panama: bulker transits are up on the week but still well below last year. One week isn't a recovery."
   ],
   "rates": [
-    {"label": "Capesize 5TC", "value": 48064, "unit": "$/day", "change_pct": null},
-    {"label": "C3 Brazil–China", "value": 35.5, "unit": "$/t", "change_pct": null},
-    {"label": "Baltic Dry Index", "value": 3298, "unit": "pts", "change_pct": 5.1}
-  ]
+    {"label": "Baltic Dry Index", "value": 3223, "unit": "pts", "change_pct": null},
+    {"label": "Baltic Capesize Index", "value": 5078, "unit": "pts", "change_pct": null}
+  ],
+  "rates_source": "Closes of Tue 15 Dec 2026. Baltic Exchange, as reported by Trading Economics."
 }

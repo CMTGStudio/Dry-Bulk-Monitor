@@ -301,9 +301,10 @@ def market_view_html(view):
             f'<div class="dbm-card-v">{val_str}<small>{escape(rate["unit"])}</small></div>'
             f'{delta_html}</div>'
         )
+    source = view.get("rates_source", "Baltic Exchange, as publicly reported, Friday close.")
     rate_markup = (
         '<div class="dbm-market-rates">' + "".join(rates) + "</div>"
-        '<div class="dbm-market-source">Baltic Exchange, as publicly reported, Friday close.</div>'
+        f'<div class="dbm-market-source">{escape(source)}</div>'
     ) if rates else ""
     return (
         '<aside class="dbm-market-view" aria-labelledby="market-view-title">'

@@ -13,7 +13,7 @@ Weekly dry bulk market intel, published as a static website and a LinkedIn note 
 - Vercel (Hobby, preset "Other", root directory `site`) deploys every push to main.
 - `.github/workflows/tonnage-watch.yml` runs `tonnage_watch.py` every 30 minutes (needs the `AIS_TOKEN` repo secret; without it the job skips with a warning). It listens to Open Waters AIS on the Panama approaches for 10 minutes and commits a snapshot of counts and timestamps to the public `tonnage-data` branch, never to main. The ships file (names, types, dimensions by MMSI) is ship-level data, so it lives only in the GitHub Actions cache (lost if unused for 7 days; it then refills) and is never committed. The site's Tonnage watch section (`tonnage_site.py`, section 05) shows the latest snapshot's counts and timestamps, read at build time with `git fetch` of `tonnage-data`, with the Open Waters credit line directly under it.
 - GitHub's scheduled runs are best effort: in Dec 2026 they started hours late or were skipped. `python schedule_check.py` (needs `gh`) compares runs that fired in the last 24 hours with the slots scheduled, for both workflows.
-- `market_view.json` is hand-edited weekly: `week_of`, three `view` lines, and `rates` (label, value, unit, change_pct; `null` hides the w/w line).
+- `market_view.json` is hand-edited weekly: `week_of`, three `view` lines, `rates` (label, value, unit, change_pct; `null` hides the w/w line) and `rates_source` (the line under the rates: observation date and source).
 - `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it, and `CONTACT_URL` in ais_stream.py (the AIS User-Agent), when the custom domain goes live.
 
 Run locally: `python build_site.py`, then open `site/index.html` in a browser.
@@ -107,7 +107,7 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
 - Leftover code: `content.IRON_DEK` is unused. `data.weekly_comparison` (used by charts.py) and `data.reading` (tests only) belong to the old weekly method.
 - Decisions (Adam, 14 Dec 2026):
   - Accuracy: the page keeps one general "estimates, read for direction" line. The Port Hedland and China checks move to the methodology page as dated single comparisons with their figures (see Caveats). Remove the 10-15% range and `context_figures` accuracy numbers.
-  - Tonnage Watch: counts may stay on the `tonnage-data` branch for now; nothing from it on the site until Open Waters' terms are confirmed.
+  - Tonnage Watch: Adam read Open Waters' terms and confirmed (14 Dec 2026, reconfirmed 15 Dec) that the site may show the counts. Keep the section and the Open Waters credit live. Counts and timestamps only: no vessel-level data (names, MMSI, positions, dimensions) is ever published.
   - Panama wording: "Capesizes can't transit Panama fully laden".
   - Headlines lead with the 28-day year-on-year move; the last-7-days move becomes the secondary line (replaces the >10% switch in `dbm_style.finding`).
 
@@ -143,13 +143,23 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
 - Statuses: pending, correct, incorrect, unscorable. Only objectively resolved calls count in aggregate accuracy statistics.
 - Never edit calls after publication, redefine success criteria or remove unsuccessful predictions.
 - Start simple: structured content files that fit the existing site architecture. Link it with the weekly research archive.
-- Call rules (fixed 14 Dec 2026):
-  - One standard scored call per note, on the Capesize 182 5TC.
-  - Baseline = the latest Capesize 5TC close published before the note is posted.
-  - Outcome = the close 10 trading days after the baseline close; if there is no close that day, the next available close.
-  - Three possible outcomes, from the change between baseline and outcome: Up = above +5%; Down = below -5%; Flat = within +/-5% (inclusive).
-  - A call is correct only if the outcome matches the called direction (Up, Down or Flat); otherwise incorrect.
-  - Record a source link for both the baseline and the outcome close.
+- Call rules (fixed 14 Dec 2026; benchmark changed from the Capesize 182 5TC to the BCI on 15 Dec 2026, and to a 5-day Firmer/Steady/Softer call on 15 Dec 2026, both before any call was published):
+  - One standard scored call per note. Benchmark: the Baltic Capesize Index (BCI) close, in index points. It is published free every Baltic trading day, so every call can be scored.
+  - Keep quoting the Capesize 182 5TC in $/day in commentary when available, but score calls only on the BCI.
+  - Direction: Firmer, Steady or Softer. A call may add a bias (e.g. "Steady, downside bias"), but it is scored on the direction alone.
+  - Conviction: low, moderate or high. No probabilities.
+  - Baseline = the latest BCI close published before the note is posted.
+  - Outcome = the BCI close 5 Baltic trading days after the baseline close; if there is no close that day, the next available close. Baltic trading days follow the Baltic Exchange's yearly "Baltic Indices: Non publication dates" PDF (balticexchange.com, the BDI/BCI row).
+  - Outcomes, from the change between baseline and outcome, with a provisional +/-5% neutral band: Firmer = a rise of more than 5%; Softer = a fall of more than 5%; Steady = within +/-5% (inclusive).
+  - A call is correct only if the outcome matches the called direction; otherwise incorrect.
+  - The archive records, for every call, the actual % move from baseline to outcome and whether the call was right.
+  - Baseline and outcome closes are sourced from Trading Economics' dated Baltic news story for that day (a /commodity/baltic/news/ link), not a page that only shows the latest close.
+- Call 1 (note of Wed 16 Dec 2026, Week 51):
+  - Call: Steady, downside bias, low conviction.
+  - Baseline: BCI 5,078 points, close of Tue 15 Dec 2026. Source: Trading Economics, "Baltic Dry Index Falls to Near 2-Week Low" (15 Dec 2026: Capesize index 5,078, down 0.1%), https://tradingeconomics.com/commodity/baltic/news/609854. Holds if the note posts before the 16 Dec close is published.
+  - Scored on the close of Tue 22 Dec 2026, the 5th Baltic trading day after the baseline.
+  - Thresholds: Firmer if the close is 5,332 or higher (above 5,331.9); Softer if 4,824 or lower (below 4,824.1); Steady from 4,825 to 5,331.
+  - Outcome: pending.
 
 ### Priority 7: Preserve Tonnage Watch
 - Place it under Trade Flows > Chokepoints as a dedicated Panama bulker queue monitor, keeping its existing functionality. Done 14 Dec 2026 as section 05, right after Shipping routes; move it under Trade Flows if that navigation is built.
