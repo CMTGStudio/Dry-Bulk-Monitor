@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-15T21:51:31Z",
+  "updated_at_utc": "2026-12-15T21:54:31Z",
   "dates": {
     "ports_week_ending": "2026-12-11",
     "routes_week_ending": "2026-12-13"
@@ -68974,7 +68974,7 @@
     "week_of": "2026-12-14",
     "view": [
       "Capes: steady, with a downside bias. The Pacific eased as ballasters rebuilt and C5 slipped to around $14.50. In the South Atlantic, January demand has moved to second-half dates.",
-      "The BCI has barely moved since last Thursday's 4.3% drop. Longer Port Hedland waits and long-haul Guinean bauxite should slow the tonnage build.",
+      "The BCI has barely moved since last Thursday's 4.3% drop. Longer Port Hedland waits and long-haul Guinean bauxite could help limit the tonnage build.",
       "Panama: bulker transits are up on the week but still well below last year. One week isn't a recovery."
     ],
     "rates": [
