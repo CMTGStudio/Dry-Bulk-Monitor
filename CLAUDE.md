@@ -15,6 +15,7 @@ Weekly dry bulk market intel, published as a static website and a LinkedIn note 
 - GitHub's scheduled runs are best effort: in Dec 2026 they started hours late or were skipped. `python schedule_check.py` (needs `gh`) compares runs that fired in the last 24 hours with the slots scheduled, for both workflows.
 - `market_view.json` is hand-edited weekly: `week_of`, three `view` lines, `rates` (label, value, unit, change_pct; `null` hides the w/w line) and `rates_source` (the line under the rates: observation date and source).
 - `SITE_URL` in build_site.py feeds the full og:image and og:url links. Update it, and `CONTACT_URL` in ais_stream.py (the AIS User-Agent), when the custom domain goes live.
+- LinkedIn graphic (local only, not deployed): `python graphics/make_graphic.py` renders the latest call in `calls.json` with headless Chrome into `graphics/exports/dcl-<year>-w<week>.png`, never overwriting an earlier edition. Inputs: `calls.json` (append-only call ledger: call, baseline, scoring date, drivers, outcome) and `bci_closes.csv` (verified BCI closes, each with its dated Trading Economics story; a blank close is never filled in). Weekly steps in `graphics/README.md`. If `SITE` in make_graphic.py should show the custom domain, change it there too.
 
 Run locally: `python build_site.py`, then open `site/index.html` in a browser.
 
@@ -25,6 +26,7 @@ Base: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/`
 - `Daily_Chokepoints_Data` (portid, date, n_dry_bulk)
 - Max 1,000 rows per request: paginate with resultOffset + resultRecordCount=1000, orderByFields=ObjectId. Server-side sums via outStatistics work.
 - Rate limit: a per-minute request-unit quota shared by every PortWatch user. When it is exceeded PortWatch answers "Too many requests" (code 429, often inside a normal 200 response) with "Retry after N sec". `data.portwatch_query` waits as told and retries, up to 5 attempts, then fails with a clear message; the live site keeps its last build. On 14 Dec 2026 the quota stayed exceeded for hours.
+- Weekly refresh: while PortWatch rewrites a layer (Tuesdays), it can briefly answer 499 "Token Required" (15 Dec 2026, chokepoints layer). The layers are still public and need no token; `portwatch_query` retries a 499 with the same waits and logs the cause of each retry ("PortWatch error 499 ..." or "PortWatch error 429 ...").
 
 Port and route IDs:
 - Pilbara: port955 Port Hedland, port276 Dampier, port981 Port Walcott
@@ -54,7 +56,7 @@ Caveats to keep on the site and in notes:
 ## Weekly routine
 
 - Tuesday afternoon: PortWatch lands; the Tuesday runs (15:23 to 21:23 UTC, plus 18:17) pick it up. If none has run by early evening, trigger the workflow manually. If the GitHub build is rate-limited by PortWatch, run `python build_site.py` locally and push `site/` instead (pull first as usual). If PortWatch refuses locally too, `python build_site.py --reuse-data` rebuilds from the PortWatch data already in `site/data.json`, unchanged, with no PortWatch calls.
-- Tuesday evening: check the numbers, update `market_view.json` with Friday's Baltic rates and a three-line view, build, push. Draft the note.
+- Tuesday evening: check the numbers, update `market_view.json` with Friday's Baltic rates and a three-line view, build, push. Draft the note. Add the week's BCI closes to `bci_closes.csv`, score last week's call and append this week's in `calls.json`, then `python graphics/make_graphic.py` for the note's graphic.
 - Wednesday 7 to 8am: post from the company page, site link in the first comment, reshare from Adam's profile within the hour.
 
 ## Roadmap (revised short-term direction, Dec 2026)

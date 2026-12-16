@@ -35,28 +35,59 @@ ROUTES = {
 
 # PortWatch runs on a shared ArcGIS quota and answers "Too many requests" when it is
 # busy, either as HTTP 429 or inside a normal 200 response ({"error": {"code": 429}}).
+# While PortWatch rewrites a layer for its weekly release, the layer can briefly answer
+# anonymous requests with 499 "Token Required" (seen 15 Dec 2026); that is retried too.
 RATE_LIMIT_ATTEMPTS = 5
 RATE_LIMIT_DEFAULT_WAIT = 60   # seconds, when PortWatch gives no retry-after time
 RATE_LIMIT_MAX_WAIT = 120      # never sleep longer than this per attempt
 
 
-class PortWatchRateLimited(RuntimeError):
+class PortWatchRetriesExhausted(RuntimeError):
+    """PortWatch kept answering with an error that is normally temporary."""
+
+
+class PortWatchRateLimited(PortWatchRetriesExhausted):
     """PortWatch kept answering "Too many requests"."""
 
 
+class PortWatchTokenRequired(PortWatchRetriesExhausted):
+    """PortWatch kept answering 499 "Token Required"."""
+
+
 def _session() -> requests.Session:
-    """A session that retries brief server errors; rate limits are handled below."""
+    """A session that retries brief server errors; rate limits and 499s are handled below."""
     session = requests.Session()
     retry = Retry(total=2, backoff_factor=1, status_forcelist=[502, 503, 504])
     session.mount("https://", HTTPAdapter(max_retries=retry))
     return session
 
 
-def _rate_limit_error(error) -> bool:
+def _error_text(error) -> str:
     if isinstance(error, dict):
-        text = " ".join(str(part) for part in [error.get("message", ""), *(error.get("details") or [])])
-        return error.get("code") == 429 or "too many requests" in text.lower()
-    return error is not None and "too many requests" in str(error).lower()
+        parts = [error.get("message", ""), *(error.get("details") or [])]
+        return " ".join(str(part) for part in parts).lower()
+    return "" if error is None else str(error).lower()
+
+
+def _rate_limit_error(error) -> bool:
+    if isinstance(error, dict) and error.get("code") == 429:
+        return True
+    return "too many requests" in _error_text(error)
+
+
+def _token_required_error(error) -> bool:
+    if isinstance(error, dict) and error.get("code") == 499:
+        return True
+    return "token required" in _error_text(error)
+
+
+def _retryable_cause(status: int, error) -> str | None:
+    """Which temporary PortWatch error this is, for the log; None if it is not one."""
+    if status == 429 or _rate_limit_error(error):
+        return '429 "Too many requests"'
+    if status == 499 or _token_required_error(error):
+        return '499 "Token Required"'
+    return None
 
 
 def _retry_after(response, error) -> float:
@@ -80,34 +111,42 @@ def _retry_after(response, error) -> float:
 
 def portwatch_query(session, url: str, params: dict, sleep=None) -> dict:
     """GET one PortWatch page. Waits and retries when PortWatch says "Too many
-    requests" (up to RATE_LIMIT_ATTEMPTS attempts), raises on any other error."""
+    requests" or 499 "Token Required" (up to RATE_LIMIT_ATTEMPTS attempts, logging the
+    cause of each retry), raises on any other error."""
     sleep = sleep or time.sleep
     waited = 0.0
     for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
         response = session.get(url, params=params, timeout=(10, 60))
         error = None
-        if response.status_code != 429:
+        if response.status_code not in (429, 499):
             response.raise_for_status()
             payload = response.json()
             error = payload.get("error")
             if error is None:
                 return payload
-            if not _rate_limit_error(error):
-                raise ValueError(f"PortWatch returned an error: {error}")
+        cause = _retryable_cause(response.status_code, error)
+        if cause is None:
+            raise ValueError(f"PortWatch returned an error: {error}")
         if attempt == RATE_LIMIT_ATTEMPTS:
             break
         wait = _retry_after(response, error)
         print(
-            f"PortWatch says too many requests; waiting {wait:g}s before attempt "
+            f"PortWatch error {cause}; waiting {wait:g}s before attempt "
             f"{attempt + 1} of {RATE_LIMIT_ATTEMPTS}.",
             file=sys.stderr, flush=True,
         )
         sleep(wait)
         waited += wait
+    gave_up = f"gave up after {RATE_LIMIT_ATTEMPTS} attempts and {waited:g} seconds of waiting."
+    if cause.startswith("499"):
+        raise PortWatchTokenRequired(
+            f"PortWatch answered 499 \"Token Required\": {gave_up} This usually means "
+            "PortWatch is rewriting the layer for its weekly release; run the build again "
+            "later. If it persists, check that the layer is still public."
+        )
     raise PortWatchRateLimited(
-        f"PortWatch is rate-limiting requests (\"Too many requests\"): gave up after "
-        f"{RATE_LIMIT_ATTEMPTS} attempts and {waited:g} seconds of waiting. Its quota is "
-        "shared with other users; run the build again in a few minutes."
+        f"PortWatch is rate-limiting requests (\"Too many requests\"): {gave_up} Its quota "
+        "is shared with other users; run the build again in a few minutes."
     )
 
 

@@ -1,4 +1,4 @@
-"""PortWatch rate limits: wait and retry, with no network and no real sleeping."""
+"""PortWatch rate limits and 499s: wait and retry, with no network and no real sleeping."""
 
 import contextlib
 import io
@@ -13,6 +13,12 @@ QUOTA_ERROR = {"error": {
     "message": "Unable to perform query. Too many requests.",
     "details": ["API calls quota exceeded (7906 request units)! maximum allowed request "
                 "units (6000) per Minute. Retry after 60 sec."],
+}}
+# The exact error PortWatch returned inside a normal 200 response on 15 Dec 2026,
+# while it was rewriting the chokepoints layer.
+TOKEN_ERROR = {"error": {
+    "code": 499, "message": "Token Required", "messageCode": "GWM_0003",
+    "details": ["Token Required"],
 }}
 PAGE = {"features": [{"attributes": {"date": 1, "portid": "port955"}}]}
 
@@ -44,9 +50,9 @@ class FakeSession:
         return False
 
 
-def query(responses):
+def query(responses, log=None):
     session, waits = FakeSession(responses), []
-    with contextlib.redirect_stderr(io.StringIO()):
+    with contextlib.redirect_stderr(log if log is not None else io.StringIO()):
         result = data.portwatch_query(session, data.URL, {}, sleep=waits.append)
     return result, waits, session.calls
 
@@ -105,6 +111,59 @@ class RateLimitTests(unittest.TestCase):
                 patch.object(data.time, "sleep") as sleep, \
                 contextlib.redirect_stderr(io.StringIO()):
             frame = data.download_data()
+        self.assertEqual(len(frame), 1)
+        sleep.assert_called_once_with(60)
+
+
+class TokenRequiredTests(unittest.TestCase):
+    def test_499_inside_a_normal_response_waits_the_default_then_succeeds(self):
+        result, waits, calls = query([FakeResponse(TOKEN_ERROR), FakeResponse(PAGE)])
+        self.assertEqual(result, PAGE)
+        self.assertEqual(waits, [data.RATE_LIMIT_DEFAULT_WAIT])
+        self.assertEqual(calls, 2)
+
+    def test_http_499_status_is_retried(self):
+        result, waits, _ = query([FakeResponse(None, status=499), FakeResponse(PAGE)])
+        self.assertEqual(result, PAGE)
+        self.assertEqual(waits, [data.RATE_LIMIT_DEFAULT_WAIT])
+
+    def test_each_retry_logs_its_cause(self):
+        log = io.StringIO()
+        query([FakeResponse(TOKEN_ERROR), FakeResponse(QUOTA_ERROR), FakeResponse(PAGE)], log)
+        lines = log.getvalue().splitlines()
+        self.assertEqual(lines, [
+            'PortWatch error 499 "Token Required"; waiting 60s before attempt 2 of 5.',
+            'PortWatch error 429 "Too many requests"; waiting 60s before attempt 3 of 5.',
+        ])
+
+    def test_gives_up_after_5_attempts_with_a_clear_message(self):
+        session, waits = FakeSession([FakeResponse(TOKEN_ERROR)] * 5), []
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(data.PortWatchTokenRequired) as raised:
+                data.portwatch_query(session, data.URL, {}, sleep=waits.append)
+        self.assertEqual(session.calls, 5)
+        self.assertEqual(waits, [60, 60, 60, 60])
+        message = str(raised.exception)
+        self.assertIn("Token Required", message)
+        self.assertIn("5 attempts", message)
+        self.assertIn("240 seconds", message)
+        self.assertIsInstance(raised.exception, data.PortWatchRetriesExhausted)
+
+    def test_the_last_error_names_the_failure(self):
+        session = FakeSession([FakeResponse(TOKEN_ERROR)] * 4 + [FakeResponse(QUOTA_ERROR)])
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(data.PortWatchRateLimited):
+                data.portwatch_query(session, data.URL, {}, sleep=lambda _: None)
+
+    def test_the_route_download_retries_a_499(self):
+        # download_shipping_routes failed on this error in the 15 Dec 13:55 run.
+        page = {"features": [{"attributes": {
+            "date": 1, "portid": "chokepoint2", "portname": "Panama", "n_dry_bulk": 3}}]}
+        session = FakeSession([FakeResponse(TOKEN_ERROR), FakeResponse(page)])
+        with patch.object(data, "_session", return_value=session), \
+                patch.object(data.time, "sleep") as sleep, \
+                contextlib.redirect_stderr(io.StringIO()):
+            frame = data.download_shipping_routes()
         self.assertEqual(len(frame), 1)
         sleep.assert_called_once_with(60)
 
