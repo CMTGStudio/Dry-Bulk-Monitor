@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "taken_at_utc": "2026-12-16T17:54:58Z",
+  "taken_at_utc": "2026-12-16T21:29:28Z",
   "listened_minutes": 10.0,
-  "messages": 1136,
+  "messages": 1063,
   "area": {
     "name": "Panama Canal approaches",
     "box": {
@@ -35,41 +35,41 @@
     "unclassified": "unclassified"
   },
   "ships_file": {
-    "ships": 521,
-    "with_type_length_and_beam": 358
+    "ships": 539,
+    "with_type_length_and_beam": 376
   },
   "totals": {
-    "vessels": 356,
-    "vessels_waiting": 241,
-    "bulk_carriers_estimated": 29,
-    "bulk_carriers_estimated_waiting": 19,
-    "unclassified": 88,
-    "unclassified_waiting": 68
+    "vessels": 351,
+    "vessels_waiting": 224,
+    "bulk_carriers_estimated": 32,
+    "bulk_carriers_estimated_waiting": 20,
+    "unclassified": 78,
+    "unclassified_waiting": 55
   },
   "by_zone": {
     "pacific": {
-      "vessels": 105,
-      "vessels_waiting": 76,
-      "bulk_carriers_estimated": 3,
-      "bulk_carriers_estimated_waiting": 2,
-      "unclassified": 42,
-      "unclassified_waiting": 32
-    },
-    "canal": {
-      "vessels": 94,
-      "vessels_waiting": 51,
+      "vessels": 125,
+      "vessels_waiting": 79,
       "bulk_carriers_estimated": 7,
       "bulk_carriers_estimated_waiting": 3,
-      "unclassified": 13,
-      "unclassified_waiting": 9
+      "unclassified": 36,
+      "unclassified_waiting": 26
+    },
+    "canal": {
+      "vessels": 66,
+      "vessels_waiting": 35,
+      "bulk_carriers_estimated": 3,
+      "bulk_carriers_estimated_waiting": 2,
+      "unclassified": 8,
+      "unclassified_waiting": 5
     },
     "atlantic": {
-      "vessels": 157,
-      "vessels_waiting": 114,
-      "bulk_carriers_estimated": 19,
-      "bulk_carriers_estimated_waiting": 14,
-      "unclassified": 33,
-      "unclassified_waiting": 27
+      "vessels": 160,
+      "vessels_waiting": 110,
+      "bulk_carriers_estimated": 22,
+      "bulk_carriers_estimated_waiting": 15,
+      "unclassified": 34,
+      "unclassified_waiting": 24
     }
   }
 }
