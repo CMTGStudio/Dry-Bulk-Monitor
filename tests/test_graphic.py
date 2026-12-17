@@ -50,7 +50,9 @@ class ClosesTests(unittest.TestCase):
 
     def test_repo_closes_are_consistent_with_their_sources(self):
         closes = gd.load_closes(ROOT / "bci_closes.csv")
-        self.assertEqual(closes[-1], gd.Close(date(2026, 12, 15), 5078, closes[-1].source_url))
+        # Loading checks order and every stated change; Call 1's baseline must stay as published.
+        baseline = next(c for c in closes if c.day == date(2026, 12, 15))
+        self.assertEqual(baseline.value, 5078)
 
     def test_a_typo_is_caught_by_the_stated_change(self):
         path = self.write("2026-12-14,5082,0.2,https://a,\n2026-12-15,5087,-0.1,https://b,\n")

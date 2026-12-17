@@ -159,7 +159,7 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
   - Baseline and outcome closes are sourced from Trading Economics' dated Baltic news story for that day (a /commodity/baltic/news/ link), not a page that only shows the latest close.
 - Call 1 (note of Wed 16 Dec 2026, Week 51):
   - Call: Steady, downside bias, low conviction.
-  - Baseline: BCI 5,078 points, close of Tue 15 Dec 2026. Source: Trading Economics, "Baltic Dry Index Falls to Near 2-Week Low" (15 Dec 2026: Capesize index 5,078, down 0.1%), https://tradingeconomics.com/commodity/baltic/news/609854. Holds if the note posts before the 16 Dec close is published.
+  - Baseline: BCI 5,078 points, close of Tue 15 Dec 2026. Source: Trading Economics, "Baltic Dry Index Falls to Near 2-Week Low" (15 Dec 2026: Capesize index 5,078, down 0.1%), https://tradingeconomics.com/commodity/baltic/news/609854. Confirmed: the note posted Wed 16 Dec 2026 at 08:30 London, before the 16 Dec close was published.
   - Scored on the close of Tue 22 Dec 2026, the 5th Baltic trading day after the baseline.
   - Thresholds: Firmer if the close is 5,332 or higher (above 5,331.9); Softer if 4,824 or lower (below 4,824.1); Steady from 4,825 to 5,331.
   - Outcome: pending.

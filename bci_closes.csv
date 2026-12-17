@@ -17,3 +17,5 @@ date,bci_close,stated_change_pct,source_url,note
 2026-12-11,5072,-0.9,https://tradingeconomics.com/commodity/baltic/news/609203,
 2026-12-14,5082,0.2,https://tradingeconomics.com/commodity/baltic/news/609509,
 2026-12-15,5078,-0.1,https://tradingeconomics.com/commodity/baltic/news/609854,
+2026-12-16,,,https://tradingeconomics.com/commodity/baltic/news/610269,"The story's Capesize line (up 0.2% to 5,082) repeats the 14 Dec figures and conflicts with the 15 Dec close (5,078) and the 17 Dec story's -0.4% to 5,012, so no close is recorded"
+2026-12-17,5012,-0.4,https://tradingeconomics.com/commodity/baltic/news/610726,
