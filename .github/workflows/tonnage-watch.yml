@@ -1,14 +1,18 @@
 name: Tonnage watch (Panama)
 
-# Every 30 minutes: listen to the Open Waters AIS stream on the Panama approaches for 10
-# minutes, then commit the aggregate snapshot (counts and timestamps only) to the
-# tonnage-data branch. The ships file (names, types, dimensions by MMSI) is ship-level
-# data, so it is kept in the Actions cache between runs and never committed. Nothing
-# here touches main or the public site.
+# Hourly: listen to the Open Waters AIS stream on the Panama approaches for 10 minutes,
+# then commit the aggregate snapshot (counts and timestamps only) to the tonnage-data
+# branch. The ships file (names, types, dimensions by MMSI) is ship-level data, so it is
+# kept in the Actions cache between runs and never committed. Nothing here touches main
+# or the public site.
+#
+# There is no GitHub schedule: GitHub dropped most of its 30-minute slots (2 of 54 fired,
+# 15 to 16 Dec 2026). Instead cron-job.org calls the workflow_dispatch API every hour at
+# minute 11 (Europe/London), with a fine-grained token limited to this repository and
+# Actions read/write. The token expires after 90 days; cron-job.org emails on failures
+# (401 usually means it has expired). It can also be started by hand from the Actions tab.
 
 on:
-  schedule:
-    - cron: "11,41 * * * *"
   workflow_dispatch:
     inputs:
       minutes:

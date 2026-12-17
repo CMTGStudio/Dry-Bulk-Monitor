@@ -1,9 +1,14 @@
-"""How reliably GitHub ran the scheduled workflows: runs that fired vs slots scheduled.
+"""How reliably the timed workflows ran: runs that fired vs slots scheduled.
 
 Run:  python schedule_check.py            (last 24 hours)
       python schedule_check.py --hours 48
-Needs the GitHub CLI (`gh`), signed in. Reads the cron lines from the workflow files,
-so it stays right if the schedules change. All times UTC.
+Needs the GitHub CLI (`gh`), signed in. All times UTC.
+
+The site build runs on GitHub's own schedule: its cron lines are read from the workflow
+file, so this stays right if they change. Tonnage watch has no GitHub schedule: an
+outside timer (cron-job.org) starts it through the workflow_dispatch API, so its slots
+are that timer's and its runs are workflow_dispatch runs. A dispatch started by hand
+counts as a timer run too.
 """
 
 import argparse
@@ -15,9 +20,12 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
+# Workflow file: (name, event that starts its timed runs, outside timer's cron or None).
+# None means GitHub's schedule, read from the workflow file. cron-job.org calls Tonnage
+# watch every hour at minute 11 (Europe/London, which is minute 11 UTC all year).
 WORKFLOWS = {
-    "tonnage-watch.yml": "Tonnage watch (Panama)",
-    "build-site.yml": "Build static site",
+    "tonnage-watch.yml": ("Tonnage watch (Panama)", "workflow_dispatch", ["11 * * * *"]),
+    "build-site.yml": ("Build static site", "schedule", None),
 }
 
 
@@ -86,13 +94,16 @@ def _duration(delta: timedelta) -> str:
     return f"{minutes // 60}h{minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m"
 
 
-def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, end: datetime) -> str:
-    """Plain-text report for one workflow. `runs` are `gh run list --json` rows."""
+def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, end: datetime,
+              event: str = "schedule") -> str:
+    """Plain-text report for one workflow. `runs` are `gh run list --json` rows; `event`
+    is what starts its timed runs: "schedule" (GitHub) or "workflow_dispatch" (a timer)."""
+    label, others = ("scheduled", "manual or push runs") if event == "schedule" else ("timer", "other runs")
     scheduled = slots(crons, start, end)
     in_window = sorted((r for r in runs if start <= _time(r["createdAt"]) < end),
                        key=lambda r: r["createdAt"])
-    fired = [r for r in in_window if r["event"] == "schedule"]
-    other = [r for r in in_window if r["event"] != "schedule"]
+    fired = [r for r in in_window if r["event"] == event]
+    other = [r for r in in_window if r["event"] != event]
     results: dict[str, int] = {}
     for run in in_window:
         result = run.get("conclusion") or run.get("status") or "unknown"
@@ -101,8 +112,8 @@ def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, en
     share = f" ({len(fired) / len(scheduled):.0%})" if scheduled else ""
     lines = [
         name,
-        f"  scheduled slots: {len(scheduled)} | scheduled runs fired: {len(fired)}{share}"
-        f" | manual or push runs: {len(other)}",
+        f"  {label} slots: {len(scheduled)} | {label} runs fired: {len(fired)}{share}"
+        f" | {others}: {len(other)}",
         "  results: " + (", ".join(f"{n} {k}" for k, n in sorted(results.items())) or "no runs"),
     ]
     # Longest stretch with no run at all (what a data series would show as a gap).
@@ -115,7 +126,7 @@ def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, en
     last_fired = _time(fired[-1]["createdAt"]) if fired else None
     since = [s for s in scheduled if last_fired is None or s > last_fired]
     listed = f" ({', '.join(f'{s:%a %H:%M}' for s in since)})" if 0 < len(since) <= 6 else ""
-    lines.append(f"  slots with no scheduled run since: {len(since)}{listed}")
+    lines.append(f"  slots with no {label} run since: {len(since)}{listed}")
     # Lateness only means something when slots are hours apart. GitHub does not say
     # which slot a run was for, so measure from the latest slot before each run.
     spacing = min((b - a for a, b in zip(scheduled, scheduled[1:])), default=timedelta(days=1))
@@ -127,7 +138,7 @@ def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, en
             slot = max((s for s in everything if s <= created), default=None)
             if slot:
                 late.append(f"{created:%a %H:%M} (+{_duration(created - slot)} after the {slot:%H:%M} slot)")
-        lines.append("  scheduled runs started: " + "; ".join(late))
+        lines.append(f"  {label} runs started: " + "; ".join(late))
     return "\n".join(lines)
 
 
@@ -147,13 +158,13 @@ def main(argv=None) -> None:
     end = datetime.now(timezone.utc)
     start = end - timedelta(hours=args.hours)
     print(f"Last {args.hours:g} hours ({start:%d %b %H:%M} to {end:%d %b %H:%M} UTC)\n")
-    for workflow, name in WORKFLOWS.items():
-        crons = workflow_crons(ROOT / ".github" / "workflows" / workflow)
+    for workflow, (name, event, timer_crons) in WORKFLOWS.items():
+        crons = timer_crons or workflow_crons(ROOT / ".github" / "workflows" / workflow)
         try:
             runs = fetch_runs(workflow)
         except (OSError, subprocess.CalledProcessError) as error:
             sys.exit(f"Could not list runs with the GitHub CLI (gh): {error}")
-        print(summarise(name, crons, runs, start, end) + "\n")
+        print(summarise(name, crons, runs, start, end, event) + "\n")
 
 
 if __name__ == "__main__":

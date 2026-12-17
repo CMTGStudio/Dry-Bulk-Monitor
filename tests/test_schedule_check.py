@@ -15,13 +15,21 @@ def crons(workflow):
     return sc.workflow_crons(sc.ROOT / ".github" / "workflows" / workflow)
 
 
+TONNAGE_NAME, TONNAGE_EVENT, TONNAGE_CRONS = sc.WORKFLOWS["tonnage-watch.yml"]
+
+
 class SlotTests(unittest.TestCase):
     def test_crons_are_read_from_the_workflow_files(self):
-        self.assertEqual(crons("tonnage-watch.yml"), ["11,41 * * * *"])
         self.assertIn("23 15,17,19,21 * * 2", crons("build-site.yml"))
 
-    def test_tonnage_watch_has_48_slots_a_day(self):
-        self.assertEqual(len(sc.slots(crons("tonnage-watch.yml"), MONDAY, MONDAY + DAY)), 48)
+    def test_tonnage_watch_has_no_github_schedule_and_an_hourly_timer(self):
+        # cron-job.org starts it through workflow_dispatch, so a GitHub schedule as well
+        # would run it twice.
+        self.assertEqual(crons("tonnage-watch.yml"), [])
+        self.assertEqual(TONNAGE_EVENT, "workflow_dispatch")
+        day = sc.slots(TONNAGE_CRONS, MONDAY, MONDAY + DAY)
+        self.assertEqual(len(day), 24)
+        self.assertTrue(all(s.minute == 11 for s in day))
 
     def test_site_build_has_3_slots_on_monday_and_7_on_tuesday(self):
         monday = sc.slots(crons("build-site.yml"), MONDAY, MONDAY + DAY)
@@ -57,11 +65,23 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("slots with no scheduled run since: 2 (Mon 14:07, Mon 18:17)", text)
 
     def test_no_runs_at_all(self):
-        text = sc.summarise("Tonnage watch (Panama)", crons("tonnage-watch.yml"), [], MONDAY, MONDAY + DAY)
-        self.assertIn("scheduled slots: 48 | scheduled runs fired: 0 (0%)", text)
+        text = sc.summarise("Build static site", crons("build-site.yml"), [], MONDAY, MONDAY + DAY)
+        self.assertIn("scheduled slots: 3 | scheduled runs fired: 0 (0%)", text)
         self.assertIn("results: no runs", text)
         self.assertIn("longest gap without a run: 24h00m", text)
-        self.assertTrue(text.endswith("slots with no scheduled run since: 48"), text)
+        self.assertTrue(text.endswith("slots with no scheduled run since: 3 (Mon 06:17, Mon 14:07, Mon 18:17)"), text)
+
+    def test_tonnage_watch_counts_timer_runs_against_the_hourly_slots(self):
+        runs = [
+            {"event": "workflow_dispatch", "conclusion": "success", "createdAt": "2026-12-14T00:11:20Z"},
+            {"event": "workflow_dispatch", "conclusion": "success", "createdAt": "2026-12-14T01:11:05Z"},
+            {"event": "schedule", "conclusion": "success", "createdAt": "2026-12-14T01:30:00Z"},
+        ]
+        text = sc.summarise(TONNAGE_NAME, TONNAGE_CRONS, runs, MONDAY, MONDAY + timedelta(hours=3),
+                            TONNAGE_EVENT)
+        self.assertIn("timer slots: 3 | timer runs fired: 2 (67%) | other runs: 1", text)
+        self.assertIn("results: 3 success", text)
+        self.assertTrue(text.endswith("slots with no timer run since: 1 (Mon 02:11)"), text)
 
 
 if __name__ == "__main__":
