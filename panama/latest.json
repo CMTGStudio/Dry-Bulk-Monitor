@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "taken_at_utc": "2026-12-17T05:41:52Z",
-  "listened_minutes": 10.0,
-  "messages": 1024,
+  "taken_at_utc": "2026-12-17T12:53:21Z",
+  "listened_minutes": 10.1,
+  "messages": 1026,
   "area": {
     "name": "Panama Canal approaches",
     "box": {
@@ -35,41 +35,41 @@
     "unclassified": "unclassified"
   },
   "ships_file": {
-    "ships": 569,
-    "with_type_length_and_beam": 425
+    "ships": 585,
+    "with_type_length_and_beam": 438
   },
   "totals": {
-    "vessels": 350,
-    "vessels_waiting": 263,
-    "bulk_carriers_estimated": 25,
+    "vessels": 352,
+    "vessels_waiting": 255,
+    "bulk_carriers_estimated": 28,
     "bulk_carriers_estimated_waiting": 17,
-    "unclassified": 56,
-    "unclassified_waiting": 49
+    "unclassified": 59,
+    "unclassified_waiting": 44
   },
   "by_zone": {
     "pacific": {
-      "vessels": 139,
-      "vessels_waiting": 108,
+      "vessels": 118,
+      "vessels_waiting": 93,
       "bulk_carriers_estimated": 4,
-      "bulk_carriers_estimated_waiting": 2,
-      "unclassified": 25,
-      "unclassified_waiting": 23
+      "bulk_carriers_estimated_waiting": 3,
+      "unclassified": 24,
+      "unclassified_waiting": 17
     },
     "canal": {
-      "vessels": 49,
-      "vessels_waiting": 42,
-      "bulk_carriers_estimated": 1,
-      "bulk_carriers_estimated_waiting": 1,
-      "unclassified": 3,
-      "unclassified_waiting": 2
+      "vessels": 82,
+      "vessels_waiting": 57,
+      "bulk_carriers_estimated": 5,
+      "bulk_carriers_estimated_waiting": 2,
+      "unclassified": 7,
+      "unclassified_waiting": 4
     },
     "atlantic": {
-      "vessels": 162,
-      "vessels_waiting": 113,
-      "bulk_carriers_estimated": 20,
-      "bulk_carriers_estimated_waiting": 14,
+      "vessels": 152,
+      "vessels_waiting": 105,
+      "bulk_carriers_estimated": 19,
+      "bulk_carriers_estimated_waiting": 12,
       "unclassified": 28,
-      "unclassified_waiting": 24
+      "unclassified_waiting": 23
     }
   }
 }
