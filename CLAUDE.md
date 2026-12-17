@@ -72,7 +72,17 @@ What sets it apart:
 
 Keep the existing design identity and everything that works. Work through the priorities in order.
 
-**Next session: Priority 2, with the Priority 1 fixes alongside it** so the page can be rebuilt and checked from the cache. Priority 1's audit was done on 14 Dec 2026 (findings and decisions below). For Priority 2: cache history in the repo and fetch only recent weeks, using server-side daily totals (`outStatistics` with `groupByFieldsForStatistics`) to cut the request count.
+**Next session (Fri 18 Dec 2026), first: a mobile readability pass**, before Priority 2. Most visitors arrive from LinkedIn on an iPhone. Checked at 393px wide on 17 Dec 2026: no sideways overflow and charts don't trap scrolling, but the page runs about 9 screens and the first screen shows no data. Aim for about 5 screens, same design identity, desktop just leaner. Layout and wording only, no PortWatch calls needed (use `--reuse-data`):
+- First screen shows the call: tighter masthead, one-line intro, the section menu as one swipeable row, then the market view with the BDI/BCI and one line stating the current call (direction, bias, scoring date) above the fold.
+- Glance cards: big number plus the year-on-year line; the last-7-days line small and grey, or desktop only (it wraps over three lines in half-width cards).
+- Sections: drop the stat card that repeats the glance number; a labelled line above each chart naming the ports ("Exports from Port Hedland, Dampier and Port Walcott", "Tubarao, Itaqui and Itaguai (Brazil)"); shorter charts (about 240px on mobile); captions cut to one or two sentences. "Axis does not start at zero" and "Rolling 28 days, weekly rate" said once, in plain words, near the top.
+- Shipping routes: Panama full size; Cape of Good Hope and Suez compact.
+- Tonnage watch: one headline number with the Pacific and Atlantic split; zone table and definitions in a collapsed "How this is counted" box. Plain subtitle instead of "Live AIS snapshot ... 10-minute listen" (it is an hourly snapshot, not live). Later: a vs 7-day average line from the tonnage-data history.
+- Plain masthead dates ("Port data to 11 Dec, route data to 13 Dec").
+- Load Plotly once: `build_site.py` embeds it with `include_plotlyjs="cdn"` on every chart, so the page loads it 7 times.
+- Check the result at iPhone width in the browser before pushing.
+
+**Then: Priority 2, with the Priority 1 fixes alongside it** so the page can be rebuilt and checked from the cache. Priority 1's audit was done on 14 Dec 2026 (findings and decisions below). For Priority 2: cache history in the repo and fetch only recent weeks, using server-side daily totals (`outStatistics` with `groupByFieldsForStatistics`) to cut the request count.
 
 ### Priority 1: Strengthen the foundations
 - Audit and correct existing calculations, terminology and methodology.
