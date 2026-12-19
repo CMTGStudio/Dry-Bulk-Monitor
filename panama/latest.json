@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "taken_at_utc": "2026-12-19T16:11:28Z",
-  "listened_minutes": 10.2,
-  "messages": 726,
+  "taken_at_utc": "2026-12-19T17:11:30Z",
+  "listened_minutes": 10.0,
+  "messages": 724,
   "area": {
     "name": "Panama Canal approaches",
     "box": {
@@ -35,41 +35,41 @@
     "unclassified": "unclassified"
   },
   "ships_file": {
-    "ships": 763,
-    "with_type_length_and_beam": 634
+    "ships": 767,
+    "with_type_length_and_beam": 638
   },
   "totals": {
-    "vessels": 361,
-    "vessels_waiting": 258,
-    "bulk_carriers_estimated": 33,
-    "bulk_carriers_estimated_waiting": 20,
-    "unclassified": 30,
-    "unclassified_waiting": 20
+    "vessels": 365,
+    "vessels_waiting": 249,
+    "bulk_carriers_estimated": 34,
+    "bulk_carriers_estimated_waiting": 19,
+    "unclassified": 31,
+    "unclassified_waiting": 19
   },
   "by_zone": {
     "pacific": {
-      "vessels": 102,
-      "vessels_waiting": 83,
-      "bulk_carriers_estimated": 6,
-      "bulk_carriers_estimated_waiting": 4,
-      "unclassified": 7,
-      "unclassified_waiting": 6
+      "vessels": 101,
+      "vessels_waiting": 80,
+      "bulk_carriers_estimated": 7,
+      "bulk_carriers_estimated_waiting": 5,
+      "unclassified": 8,
+      "unclassified_waiting": 4
     },
     "canal": {
-      "vessels": 90,
-      "vessels_waiting": 57,
+      "vessels": 88,
+      "vessels_waiting": 45,
       "bulk_carriers_estimated": 6,
-      "bulk_carriers_estimated_waiting": 4,
+      "bulk_carriers_estimated_waiting": 2,
       "unclassified": 1,
       "unclassified_waiting": 0
     },
     "atlantic": {
-      "vessels": 169,
-      "vessels_waiting": 118,
+      "vessels": 176,
+      "vessels_waiting": 124,
       "bulk_carriers_estimated": 21,
       "bulk_carriers_estimated_waiting": 12,
       "unclassified": 22,
-      "unclassified_waiting": 14
+      "unclassified_waiting": 15
     }
   }
 }
