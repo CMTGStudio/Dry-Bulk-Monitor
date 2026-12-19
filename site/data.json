@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T18:21:06Z",
+  "updated_at_utc": "2026-12-19T21:17:30Z",
   "dates": {
     "ports_week_ending": "2026-12-11",
     "routes_week_ending": "2026-12-13"
@@ -69027,44 +69027,44 @@
       "number": 5,
       "kicker": "Tonnage watch",
       "headline": "19 bulk carriers (estimated) waiting at the Panama Canal",
-      "dek": "Panama Canal approaches · Live AIS snapshot, 19 Dec 2026 at 17:11 UTC · 10-minute listen"
+      "dek": "Panama Canal approaches · Live AIS snapshot, 19 Dec 2026 at 20:11 UTC · 10-minute listen"
     }
   ],
   "tonnage_watch": {
-    "taken_at_utc": "2026-12-19T17:11:30Z",
+    "taken_at_utc": "2026-12-19T20:11:29Z",
     "listened_minutes": 10.0,
     "bulker_rule_version": 1,
     "totals": {
-      "vessels": 365,
-      "vessels_waiting": 249,
-      "bulk_carriers_estimated": 34,
+      "vessels": 371,
+      "vessels_waiting": 259,
+      "bulk_carriers_estimated": 32,
       "bulk_carriers_estimated_waiting": 19,
       "unclassified": 31,
-      "unclassified_waiting": 19
+      "unclassified_waiting": 20
     },
     "by_zone": {
       "pacific": {
-        "vessels": 101,
-        "vessels_waiting": 80,
+        "vessels": 120,
+        "vessels_waiting": 87,
         "bulk_carriers_estimated": 7,
         "bulk_carriers_estimated_waiting": 5,
-        "unclassified": 8,
-        "unclassified_waiting": 4
+        "unclassified": 9,
+        "unclassified_waiting": 5
       },
       "canal": {
-        "vessels": 88,
-        "vessels_waiting": 45,
-        "bulk_carriers_estimated": 6,
+        "vessels": 74,
+        "vessels_waiting": 44,
+        "bulk_carriers_estimated": 4,
         "bulk_carriers_estimated_waiting": 2,
         "unclassified": 1,
         "unclassified_waiting": 0
       },
       "atlantic": {
-        "vessels": 176,
-        "vessels_waiting": 124,
+        "vessels": 177,
+        "vessels_waiting": 128,
         "bulk_carriers_estimated": 21,
         "bulk_carriers_estimated_waiting": 12,
-        "unclassified": 22,
+        "unclassified": 21,
         "unclassified_waiting": 15
       }
     },
