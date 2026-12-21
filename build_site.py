@@ -38,7 +38,8 @@ IRON_DEK = "Pilbara and Brazil · Million tonnes per week · Rolling 28 days, we
 STATIC_METHOD = (
     "Figures are trailing 28-day totals divided by four (a weekly rate), anchored on the "
     "latest complete day in each dataset. Year-on-year comparisons shift back 364 days to "
-    "keep weekdays aligned; week-on-week compares the latest 7 days against the 7 days before. "
+    "keep weekdays aligned. Headlines use the year-on-year move; the \"last 7 days\" line "
+    "compares the latest 7 days with the 7 days before, a noisier figure. "
     f"{ROUTE_DEFINITION} "
     "This static snapshot uses IMF PortWatch data."
 )
@@ -123,10 +124,10 @@ def sections_metadata(measures):
     ]
     result = []
     for number, (anchor, kicker, key, subject, dek) in enumerate(specs, 1):
-        _, yoy, wow = trailing_reading(measures[key])
+        _, yoy, _ = trailing_reading(measures[key])
         result.append({
             "anchor": anchor, "number": number, "kicker": kicker,
-            "headline": ui.finding(subject, yoy, wow), "dek": dek,
+            "headline": ui.finding(subject, yoy), "dek": dek,
         })
     return result
 

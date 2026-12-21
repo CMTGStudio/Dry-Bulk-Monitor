@@ -342,7 +342,7 @@ def card(label, value, unit, yoy=None, wow=None, decimals=1, lead=False, last_7=
     if yoy is not None:
         lines.append(f"{fmt_pct(yoy)} <span>vs a year ago</span>")
     if last_7 is None and wow is not None:
-        lines.append(f"{fmt_pct(wow)} <span>vs last week</span>")
+        lines.append(f"{fmt_pct(wow)} <span>last 7 days vs previous 7</span>")
     deltas = "".join(f'<div class="dbm-card-d">{l}</div>' for l in lines)
     cls = "dbm-card lead" if lead else "dbm-card"
     return (f'<div class="{cls}"><div class="dbm-card-l">{label}</div>'
@@ -372,15 +372,11 @@ def glance(card_html_list):
 # ---------------------------------------------------------------------------
 # 5. SECTIONS
 # ---------------------------------------------------------------------------
-def finding(subject, yoy, wow, verb="are"):
-    """A headline that states the finding. Uses the year-on-year move unless
-    the week-on-week move is bigger than 10%."""
-    def ok(x):
-        return x is not None and not (isinstance(x, float) and math.isnan(x))
-    if ok(wow) and abs(wow) > 10:
-        d = "up" if wow > 0 else "down"
-        return f"{subject} {verb} {d} {abs(wow):.0f}% on last week"
-    if ok(yoy):
+def finding(subject, yoy, verb="are"):
+    """A headline that states the finding: always the rolling 28-day year-on-year move.
+    The last-7-days move is the noisiest number (Panama: 26 vs 21 transits), so it
+    stays on the cards as the secondary line and never leads (decided 14 Dec 2026)."""
+    if yoy is not None and not (isinstance(yoy, float) and math.isnan(yoy)):
         if abs(yoy) < 1:
             return f"{subject} {verb} level with a year ago"
         d = "above" if yoy > 0 else "below"

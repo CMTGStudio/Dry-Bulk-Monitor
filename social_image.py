@@ -24,7 +24,7 @@ def render_og(item, destination):
         # Matplotlib's bundled font keeps builds portable without OS font installs.
         font = font_manager.FontProperties(family="DejaVu Sans")
     comparison = trailing_comparison(item.average).tail(CHART_WINDOW_DAYS)
-    latest, yoy, wow = trailing_reading(item)
+    latest, yoy, _ = trailing_reading(item)
     fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor=brand["paper"])
     try:
         logo = fig.add_axes((.048, .855, .055, .09))
@@ -39,7 +39,7 @@ def render_og(item, destination):
         fig.text(.055, .765, "PILBARA IRON ORE EXPORTS", fontproperties=font,
                  fontsize=12, weight="bold", color=brand["ore"])
         headline = fig.text(
-            .055, .685, ui.finding("Pilbara iron ore exports", yoy, wow),
+            .055, .685, ui.finding("Pilbara iron ore exports", yoy),
             fontproperties=font, fontsize=22, weight="bold", color=brand["ink"],
         )
         fig.canvas.draw()

@@ -252,6 +252,27 @@ class StaticSiteTests(unittest.TestCase):
         # Last 7 days = 1400 vs previous 7 days = 700 -> +100%
         self.assertAlmostEqual(wow, 100.0)
 
+    def test_headlines_lead_with_the_year_on_year_move_whatever_the_last_7_days_did(self):
+        # 21 Dec 2026: Hay Point -9.3% y/y but +10.8% on the last 7 days, and Panama -39.3%
+        # y/y but +23.8% (26 vs 21 transits) used to headline as "up ... on last week".
+        self.assertEqual(ui.finding("Hay Point coal exports", -9.3),
+                         "Hay Point coal exports are tracking about 9% below a year ago")
+        self.assertEqual(ui.finding("Panama dry bulk transits", -39.3),
+                         "Panama dry bulk transits are tracking about 39% below a year ago")
+        self.assertEqual(ui.finding("Pilbara iron ore exports", 0.4),
+                         "Pilbara iron ore exports are level with a year ago")
+        self.assertEqual(ui.finding("China's dry bulk imports", float("nan")),
+                         "China's dry bulk imports")
+        measures = self.measures.copy()
+        weekly = measures["hay_point"].weekly.copy()
+        weekly.iloc[-1] = weekly.iloc[-8] * 3        # last 7 days +200% on the previous 7
+        measures["hay_point"] = replace(measures["hay_point"], weekly=weekly)
+        _, _, wow = trailing_reading(measures["hay_point"])
+        self.assertGreater(wow, 10)
+        for section in sections_metadata(measures):
+            self.assertNotIn("last week", section["headline"])
+            self.assertNotIn("previous 7", section["headline"])
+
     def test_routes_headline_uses_largest_absolute_year_on_year_change(self):
         for changes, expected in [
             ([-12, 25, -41], "Panama"),

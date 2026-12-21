@@ -99,7 +99,7 @@ Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). T
   - Masthead "Ports to 4 Dec" is the latest of the port series; Hay Point and Brazil end 3 Dec.
   - Footer "Updated <time>" is the page build time, not a data date; it reads as if the data changed. Label it as a page refresh, next to the data dates.
   - data.json: `week_ending`, `complete_week_to` and `dates.ports_week_ending` hold daily anchor dates (leftovers from the old weekly method). `updated_at_utc` is the build time.
-- Headlines: `dbm_style.finding` switches to the 7-day vs previous 7-day move when it exceeds 10% ("down 14% on last week"). That puts the noisiest number in the headline (Panama is about 21 vs 26 transits). The routes section also picks its subject by the biggest year-on-year move, then reports the 7-day move.
+- Headlines (fixed 21 Dec 2026: every headline now states the 28-day year-on-year move; the last-7-days move stays on the cards): `dbm_style.finding` switched to the 7-day vs previous 7-day move when it exceeds 10% ("down 14% on last week"). That puts the noisiest number in the headline (Panama is about 21 vs 26 transits). The routes section also picks its subject by the biggest year-on-year move, then reports the 7-day move.
 - Terminology:
   - "on last week" / "vs last week" means the last 7 days vs the 7 before; say so.
   - "24 bulkers" for Panama is transits per week (28-day total / 4), not distinct ships.
