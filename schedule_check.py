@@ -94,6 +94,27 @@ def _duration(delta: timedelta) -> str:
     return f"{minutes // 60}h{minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m"
 
 
+# How far back to pair runs with slots, so a run early in the window that belongs to a
+# slot before it is paired with that slot and not counted for one in the window.
+LOOKBACK = timedelta(days=1)
+
+
+def pair_runs(slot_times: list[datetime], run_times: list[datetime]) -> dict[datetime, datetime]:
+    """Pair each run with a slot: {slot: run start}. GitHub does not say which slot a
+    run was for, so each run, in start order, takes the latest slot at or before it that
+    has no run yet. A run that starts after the next slot is due still leaves exactly one
+    slot without a run, so the count of slots with no run is right even when the
+    pairing of a single run is a guess. The paired slots and runs are then matched in
+    order (GitHub starts runs in slot order), which keeps every run at or after its slot
+    and stops a run later than the next slot from being shown against the wrong one."""
+    paired: dict[datetime, datetime] = {}
+    for run in sorted(run_times):
+        free = [s for s in slot_times if s <= run and s not in paired]
+        if free:
+            paired[max(free)] = run
+    return dict(zip(sorted(paired), sorted(paired.values())))
+
+
 def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, end: datetime,
               event: str = "schedule") -> str:
     """Plain-text report for one workflow. `runs` are `gh run list --json` rows; `event`
@@ -102,8 +123,11 @@ def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, en
     scheduled = slots(crons, start, end)
     in_window = sorted((r for r in runs if start <= _time(r["createdAt"]) < end),
                        key=lambda r: r["createdAt"])
-    fired = [r for r in in_window if r["event"] == event]
     other = [r for r in in_window if r["event"] != event]
+    timed = [_time(r["createdAt"]) for r in runs
+             if r["event"] == event and start - LOOKBACK <= _time(r["createdAt"]) < end]
+    paired = pair_runs(slots(crons, start - LOOKBACK, end), timed)
+    fired = [s for s in scheduled if s in paired]
     results: dict[str, int] = {}
     for run in in_window:
         result = run.get("conclusion") or run.get("status") or "unknown"
@@ -121,23 +145,22 @@ def summarise(name: str, crons: list[str], runs: list[dict], start: datetime, en
     gap, gap_from, gap_to = max(((b - a), a, b) for a, b in zip(marks, marks[1:]))
     lines.append(f"  longest gap without a run: {_duration(gap)}"
                  f" ({gap_from:%d %b %H:%M} to {gap_to:%d %b %H:%M})")
-    # Runs can start hours after their slot, so a run early in the window may belong to
-    # a slot before it. Slots after the last scheduled run show what is still missing.
-    last_fired = _time(fired[-1]["createdAt"]) if fired else None
-    since = [s for s in scheduled if last_fired is None or s > last_fired]
-    listed = f" ({', '.join(f'{s:%a %H:%M}' for s in since)})" if 0 < len(since) <= 6 else ""
-    lines.append(f"  slots with no {label} run since: {len(since)}{listed}")
-    # Lateness only means something when slots are hours apart. GitHub does not say
-    # which slot a run was for, so measure from the latest slot before each run.
+    # A slot with no run before the last timed run was skipped; one after it may still
+    # come, since runs can start hours late.
+    def listed(times):
+        return f" ({', '.join(f'{s:%a %H:%M}' for s in times)})" if 0 < len(times) <= 6 else ""
+
+    last_run = max(paired.values(), default=None)
+    unpaired = [s for s in scheduled if s not in paired]
+    skipped = [s for s in unpaired if last_run is not None and s < last_run]
+    since = [s for s in unpaired if s not in skipped]
+    lines.append(f"  slots skipped (no {label} run): {len(skipped)}{listed(skipped)}")
+    lines.append(f"  slots with no {label} run since: {len(since)}{listed(since)}")
+    # Lateness only means something when slots are hours apart.
     spacing = min((b - a for a, b in zip(scheduled, scheduled[1:])), default=timedelta(days=1))
     if fired and spacing >= timedelta(hours=2):
-        everything = slots(crons, start - timedelta(days=1), end)
-        late = []
-        for run in fired:
-            created = _time(run["createdAt"])
-            slot = max((s for s in everything if s <= created), default=None)
-            if slot:
-                late.append(f"{created:%a %H:%M} (+{_duration(created - slot)} after the {slot:%H:%M} slot)")
+        late = [f"{paired[s]:%a %H:%M} (+{_duration(paired[s] - s)} after the {s:%H:%M} slot)"
+                for s in fired]
         lines.append(f"  {label} runs started: " + "; ".join(late))
     return "\n".join(lines)
 

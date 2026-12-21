@@ -103,7 +103,9 @@ python -m pip install -r requirements.txt
   timestamps.
 - `schedule_check.py`: lists how many scheduled runs of the site build and the
   tonnage watch actually fired in the last 24 hours (`--hours` to change), against
-  how many were scheduled. Needs the GitHub CLI.
+  how many were scheduled, and names the slots that were skipped. Runs often start
+  hours late, so each run is paired with a slot rather than counted in the window.
+  Needs the GitHub CLI.
 - `coverage_test.py`: AIS coverage test used to pick the tonnage watch region.
 - `ais_stream.py`: shared Open Waters connection settings. Reads `AIS_TOKEN` from
   `.env` (gitignored).

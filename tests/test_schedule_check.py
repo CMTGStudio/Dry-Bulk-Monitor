@@ -71,6 +71,32 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("longest gap without a run: 24h00m", text)
         self.assertTrue(text.endswith("slots with no scheduled run since: 3 (Mon 06:17, Mon 14:07, Mon 18:17)"), text)
 
+    def test_late_runs_from_before_the_window_do_not_hide_a_skipped_slot(self):
+        # 20 to 21 Dec 2026: runs started 3 to 6 hours late and Monday's 06:17 slot got
+        # none, yet three runs fell in the 24-hour window, which once read as 100%.
+        def run(at):
+            return {"event": "schedule", "conclusion": "success", "createdAt": at}
+
+        runs = [run("2026-12-20T12:15:17Z"), run("2026-12-20T18:16:43Z"),
+                run("2026-12-20T21:35:52Z"), run("2026-12-21T15:18:42Z")]
+        start = datetime(2026, 12, 20, 18, 13, tzinfo=UTC)
+        text = sc.summarise("Build static site", crons("build-site.yml"), runs, start, start + DAY)
+        self.assertIn("scheduled slots: 3 | scheduled runs fired: 2 (67%)", text)
+        self.assertIn("slots skipped (no scheduled run): 1 (Mon 06:17)", text)
+        self.assertIn("slots with no scheduled run since: 0", text)
+        self.assertIn("Sun 21:35 (+3h18m after the 18:17 slot); Mon 15:18 (+1h11m after the 14:07 slot)", text)
+
+    def test_a_run_later_than_the_next_slot_is_not_a_skip(self):
+        # The 06:17 run starts after the 14:07 slot; the 14:07 run comes later still.
+        runs = [
+            {"event": "schedule", "conclusion": "success", "createdAt": "2026-12-14T15:00:00Z"},
+            {"event": "schedule", "conclusion": "success", "createdAt": "2026-12-14T18:00:00Z"},
+        ]
+        end = MONDAY + timedelta(hours=18, minutes=10)
+        text = sc.summarise("Build static site", crons("build-site.yml"), runs, MONDAY, end)
+        self.assertIn("scheduled slots: 2 | scheduled runs fired: 2 (100%)", text)
+        self.assertIn("slots skipped (no scheduled run): 0", text)
+
     def test_tonnage_watch_counts_timer_runs_against_the_hourly_slots(self):
         runs = [
             {"event": "workflow_dispatch", "conclusion": "success", "createdAt": "2026-12-14T00:11:20Z"},
