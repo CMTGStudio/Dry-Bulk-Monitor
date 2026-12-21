@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-21T18:50:54Z",
+  "updated_at_utc": "2026-12-21T19:00:30Z",
   "dates": {
     "ports_week_ending": "2026-12-11",
     "routes_week_ending": "2026-12-13"
@@ -69005,7 +69005,7 @@
       "anchor": "coal",
       "number": 2,
       "kicker": "Steelmaking coal",
-      "headline": "Hay Point coal exports are up 11% on last week",
+      "headline": "Hay Point coal exports are tracking about 9% below a year ago",
       "dek": "Hay Point, Queensland, Australia · Rolling 28 days, weekly rate · Data to 11 December 2026"
     },
     {
@@ -69019,7 +69019,7 @@
       "anchor": "routes",
       "number": 4,
       "kicker": "Shipping routes",
-      "headline": "Panama dry bulk transits are up 24% on last week",
+      "headline": "Panama dry bulk transits are tracking about 39% below a year ago",
       "dek": "Dry bulk carriers per week · Rolling 28 days, weekly rate · Data to 13 December 2026"
     },
     {
