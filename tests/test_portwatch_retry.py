@@ -1,7 +1,10 @@
 """PortWatch rate limits and 499s: wait and retry, with no network and no real sleeping."""
 
 import contextlib
+from datetime import date
 import io
+from pathlib import Path
+import re
 import unittest
 from unittest.mock import patch
 
@@ -48,6 +51,11 @@ class FakeSession:
 
     def __exit__(self, *exc):
         return False
+
+
+def setUpModule():
+    # Weekday behaviour (5 attempts per request) unless a test starts a Tuesday budget.
+    data._budget = None
 
 
 def query(responses, log=None):
@@ -166,6 +174,59 @@ class TokenRequiredTests(unittest.TestCase):
             frame = data.download_shipping_routes()
         self.assertEqual(len(frame), 1)
         sleep.assert_called_once_with(60)
+
+
+class TuesdayBudgetTests(unittest.TestCase):
+    """On PortWatch's release day a build keeps retrying for up to 15 minutes of waiting
+    in all, shared by its requests (21 Dec 2026: the quota stayed exceeded for hours)."""
+
+    def tearDown(self):
+        data._budget = None
+
+    def test_tuesday_gets_a_15_minute_budget_and_other_days_none(self):
+        budget = data.start_retry_budget(date(2026, 12, 22))
+        self.assertEqual(budget.left, 15 * 60)
+        self.assertIs(data._budget, budget)
+        for day in (21, 23, 27):
+            self.assertIsNone(data.start_retry_budget(date(2026, 12, day)))
+
+    def test_a_tuesday_request_keeps_trying_past_5_attempts(self):
+        data.start_retry_budget(date(2026, 12, 22))
+        log = io.StringIO()
+        result, waits, calls = query([FakeResponse(QUOTA_ERROR)] * 9 + [FakeResponse(PAGE)], log)
+        self.assertEqual(result, PAGE)
+        self.assertEqual((waits, calls), ([60] * 9, 10))
+        self.assertEqual(data._budget.left, 900 - 540)
+        self.assertEqual(log.getvalue().splitlines()[0],
+                         'PortWatch error 429 "Too many requests"; waiting 60s before '
+                         'attempt 2 (Tuesday: 840s of retry waiting left).')
+
+    def test_the_budget_is_shared_and_gives_up_when_spent(self):
+        data._budget = data.WaitBudget(150)
+        first, waits, _ = query([FakeResponse(QUOTA_ERROR)] * 2 + [FakeResponse(PAGE)])
+        self.assertEqual((first, waits, data._budget.left), (PAGE, [60, 60], 30))
+        # 30 seconds left is less than the 60 PortWatch asks for: give up at once.
+        session, waits = FakeSession([FakeResponse(QUOTA_ERROR)]), []
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(data.PortWatchRateLimited) as raised:
+                data.portwatch_query(session, data.URL, {}, sleep=waits.append)
+        self.assertEqual((session.calls, waits), (1, []))
+        self.assertIn("gave up after 1 attempt and 0 seconds", str(raised.exception))
+
+    def test_the_budget_fits_the_build_jobs_timeout(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+                    / "build-site.yml").read_text()
+        timeout = int(re.search(r"timeout-minutes:\s*(\d+)", workflow).group(1))
+        # Setup, the downloads themselves and the fallback build need a few minutes more.
+        self.assertGreaterEqual(timeout * 60 - data.TUESDAY_WAIT_BUDGET, 8 * 60)
+
+    def test_each_build_starts_a_fresh_budget(self):
+        import site_data
+        with patch.object(data, "start_retry_budget") as start, \
+                patch.object(data, "download_data", side_effect=RuntimeError("stop")):
+            with self.assertRaises(RuntimeError):
+                site_data.load_measures()
+        start.assert_called_once_with()
 
 
 if __name__ == "__main__":

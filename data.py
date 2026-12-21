@@ -1,5 +1,6 @@
 """Shared PortWatch downloads and calculations, independent of Streamlit."""
 
+from datetime import date, datetime, timezone
 import json
 import re
 import sys
@@ -40,6 +41,31 @@ ROUTES = {
 RATE_LIMIT_ATTEMPTS = 5
 RATE_LIMIT_DEFAULT_WAIT = 60   # seconds, when PortWatch gives no retry-after time
 RATE_LIMIT_MAX_WAIT = 120      # never sleep longer than this per attempt
+# Tuesday is PortWatch's release day, and the new week only reaches the site when a build
+# gets every request through; the quota can stay exceeded on and off for hours (14 to 15
+# and 21 Dec 2026). So on Tuesdays (UTC) a build keeps retrying for up to this many
+# seconds of waiting in all, shared by its requests, instead of 5 attempts per request.
+# The site build job's timeout (25 minutes) leaves room for it and the fallback build.
+TUESDAY_WAIT_BUDGET = 15 * 60
+
+
+class WaitBudget:
+    """Seconds of retry waiting one build has left, shared by all its PortWatch requests."""
+
+    def __init__(self, seconds: float):
+        self.left = float(seconds)
+
+
+_budget: WaitBudget | None = None
+
+
+def start_retry_budget(today: date | None = None) -> WaitBudget | None:
+    """Call once at the start of a build: on Tuesdays (UTC) its requests share a wait
+    budget of TUESDAY_WAIT_BUDGET; on other days each request gets RATE_LIMIT_ATTEMPTS."""
+    global _budget
+    today = today or datetime.now(timezone.utc).date()
+    _budget = WaitBudget(TUESDAY_WAIT_BUDGET) if today.weekday() == 1 else None
+    return _budget
 
 
 class PortWatchRetriesExhausted(RuntimeError):
@@ -111,11 +137,14 @@ def _retry_after(response, error) -> float:
 
 def portwatch_query(session, url: str, params: dict, sleep=None) -> dict:
     """GET one PortWatch page. Waits and retries when PortWatch says "Too many
-    requests" or 499 "Token Required" (up to RATE_LIMIT_ATTEMPTS attempts, logging the
-    cause of each retry), raises on any other error."""
+    requests" or 499 "Token Required" (up to RATE_LIMIT_ATTEMPTS attempts, or on a
+    Tuesday while the build's wait budget lasts; logging the cause of each retry),
+    raises on any other error."""
     sleep = sleep or time.sleep
-    waited = 0.0
-    for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+    budget = _budget
+    waited, attempt = 0.0, 0
+    while True:
+        attempt += 1
         response = session.get(url, params=params, timeout=(10, 60))
         error = None
         if response.status_code not in (429, 499):
@@ -127,17 +156,24 @@ def portwatch_query(session, url: str, params: dict, sleep=None) -> dict:
         cause = _retryable_cause(response.status_code, error)
         if cause is None:
             raise ValueError(f"PortWatch returned an error: {error}")
-        if attempt == RATE_LIMIT_ATTEMPTS:
-            break
         wait = _retry_after(response, error)
+        if budget is None:
+            if attempt == RATE_LIMIT_ATTEMPTS:
+                break
+            next_attempt = f"{attempt + 1} of {RATE_LIMIT_ATTEMPTS}"
+        else:
+            if wait > budget.left:
+                break
+            budget.left -= wait
+            next_attempt = f"{attempt + 1} (Tuesday: {budget.left:g}s of retry waiting left)"
         print(
-            f"PortWatch error {cause}; waiting {wait:g}s before attempt "
-            f"{attempt + 1} of {RATE_LIMIT_ATTEMPTS}.",
+            f"PortWatch error {cause}; waiting {wait:g}s before attempt {next_attempt}.",
             file=sys.stderr, flush=True,
         )
         sleep(wait)
         waited += wait
-    gave_up = f"gave up after {RATE_LIMIT_ATTEMPTS} attempts and {waited:g} seconds of waiting."
+    tries = f"{attempt} attempt" + ("" if attempt == 1 else "s")
+    gave_up = f"gave up after {tries} and {waited:g} seconds of waiting."
     if cause.startswith("499"):
         raise PortWatchTokenRequired(
             f"PortWatch answered 499 \"Token Required\": {gave_up} This usually means "

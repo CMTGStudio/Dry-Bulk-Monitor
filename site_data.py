@@ -125,6 +125,7 @@ def measure(key, label, daily, field, *, ports=None, ships=False) -> Measure:
 
 def load_measures() -> dict[str, Measure]:
     """Fetch once per dataset and compute trailing 28-day / 7-day windows."""
+    data.start_retry_budget()
     ports = data.download_data()
     coal = data.download_coal_exports()
     china = data.download_china_imports()

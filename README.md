@@ -39,10 +39,12 @@ python build_site.py --reuse-data
 ```
 
 A plain `python build_site.py` does this by itself when PortWatch is still refusing
-after its retries (rate limit, 499 "Token Required" or a connection error) and an
-earlier `data.json` exists: it prints a warning, and on GitHub Actions the run shows a
-"PortWatch unavailable" warning and the commit reads "Site rebuild ... (PortWatch
-unavailable, data reused)". PortWatch data that fails a check still fails the build.
+after its retries (5 attempts per request; on Tuesdays, the release day, up to 15
+minutes of waiting in all) because of a rate limit, a 499 "Token Required" or a
+connection error, and an earlier `data.json` exists: it prints a warning, and on
+GitHub Actions the run shows a "PortWatch unavailable" warning and the commit reads
+"Site rebuild ... (PortWatch unavailable, data reused)". PortWatch data that fails a
+check still fails the build.
 
 Either way the build reads the latest Tonnage Watch snapshot from the
 `tonnage-data` branch with `git fetch`, so it needs the repository's git remote.

@@ -26,7 +26,9 @@ concurrency:
 jobs:
   build-site:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 25 minutes: on Tuesdays the build may wait up to 15 minutes for PortWatch
+    # (data.TUESDAY_WAIT_BUDGET) and then still fall back and commit.
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
