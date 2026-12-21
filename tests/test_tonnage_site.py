@@ -172,5 +172,65 @@ class ReuseDataTests(unittest.TestCase):
             self.assertIn("16 bulk carriers (estimated)", (output / "index.html").read_text())
 
 
+class PortWatchFallbackTests(unittest.TestCase):
+    """When PortWatch stays unavailable, the build reuses the last PortWatch data and
+    still refreshes the Tonnage watch snapshot (21 Dec 2026: a 429 failure left it stale)."""
+
+    def setUp(self):
+        index = pd.date_range("2025-01-01", "2026-12-04", freq="D")
+        daily = pd.Series(range(100, 100 + len(index)), index=index, dtype=float)
+        weekly = daily.rolling(7, min_periods=7).sum()
+        average = (daily.rolling(28, min_periods=28).sum() / 1_000_000) / 4.0
+        keys = ["pilbara", "brazil", "hay_point", "china", "cape", "suez", "panama"]
+        self.measures = {k: Measure(k, k.title(), average, weekly, index[-1]) for k in keys}
+        self.temporary = tempfile.TemporaryDirectory()
+        self.output = Path(self.temporary.name)
+        self.github_output = self.output.parent / f"{self.output.name}-github-output"
+        self.addCleanup(self.temporary.cleanup)
+        self.addCleanup(lambda: self.github_output.unlink(missing_ok=True))
+
+    def build_with(self, error, write_previous=True, github=True):
+        if write_previous:
+            (self.output / "data.json").write_text(json.dumps(export_snapshot(self.measures, BUILT)))
+        env = ({"GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(self.github_output)}
+               if github else {"GITHUB_ACTIONS": "false"})
+        with patch("build_site.load_measures", side_effect=error), \
+                patch("tonnage_site.load_snapshot", return_value=ts.sanitise(SNAPSHOT)), \
+                patch("build_site.render_og", side_effect=lambda a, d: d.write_bytes(b"png")), \
+                patch.dict("os.environ", env, clear=False), \
+                patch("builtins.print") as printed:
+            result = build(self.output)
+        return result, "\n".join(" ".join(map(str, c.args)) for c in printed.call_args_list)
+
+    def test_rate_limit_falls_back_to_the_last_data_and_refreshes_tonnage(self):
+        import data
+        result, log = self.build_with(data.PortWatchRateLimited("PortWatch is rate-limiting requests."))
+        self.assertEqual(result["series"]["pilbara"],
+                         export_snapshot(self.measures, BUILT)["series"]["pilbara"])
+        self.assertEqual(result["tonnage_watch"]["totals"]["vessels"], 345)
+        self.assertIn("16 bulk carriers (estimated)", (self.output / "index.html").read_text())
+        self.assertIn("::warning title=PortWatch unavailable::PortWatch is rate-limiting", log)
+        self.assertEqual(self.github_output.read_text(), "portwatch=reused\n")
+
+    def test_token_required_and_connection_errors_fall_back_too(self):
+        import data
+        import requests
+        for error in (data.PortWatchTokenRequired("499"), requests.ConnectionError("down")):
+            with self.subTest(error=type(error).__name__):
+                result, log = self.build_with(error, github=False)
+                self.assertIn("Warning: PortWatch unavailable.", log)
+                self.assertNotIn("::warning", log)
+                self.assertEqual(result["tonnage_watch"]["totals"]["vessels"], 345)
+
+    def test_bad_data_still_fails_the_build(self):
+        with self.assertRaises(ValueError):
+            self.build_with(ValueError("PortWatch returned duplicate daily observations."))
+
+    def test_no_earlier_build_means_the_error_is_raised(self):
+        import data
+        with self.assertRaises(data.PortWatchRateLimited):
+            self.build_with(data.PortWatchRateLimited("limited"), write_previous=False)
+
+
 if __name__ == "__main__":
     unittest.main()

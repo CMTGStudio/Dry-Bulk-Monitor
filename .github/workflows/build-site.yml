@@ -45,10 +45,15 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Build static site
+        id: build
+        # If PortWatch is unavailable after its retries, this falls back to the PortWatch
+        # data from the last build, warns on the run's page and sets outputs.portwatch.
         run: python build_site.py
 
       - name: Commit and push changed site files
         shell: bash
+        env:
+          NOTE: ${{ steps.build.outputs.portwatch == 'reused' && ' (PortWatch unavailable, data reused)' || '' }}
         run: |
           set -euo pipefail
           git add --all -- site/
@@ -58,5 +63,5 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --only -m "Site rebuild $(date -u '+%Y-%m-%d %H:%M:%S UTC')" -- site/
+          git commit --only -m "Site rebuild $(date -u '+%Y-%m-%d %H:%M:%S UTC')${NOTE}" -- site/
           git push origin "HEAD:${GITHUB_REF_NAME}"

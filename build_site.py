@@ -8,12 +8,14 @@ import argparse
 from datetime import datetime, timezone
 from html import escape
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
 from urllib.parse import urljoin, urlparse
 
 from PIL import Image
+import requests
 
 import dbm_style as ui
 from charts import trailing_comparison_chart
@@ -21,7 +23,7 @@ from content import (
     CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION,
     ROUTE_DEFINITION, ROUTES_CAPTION,
 )
-from data import PORTS
+from data import PORTS, PortWatchRetriesExhausted
 from site_data import (
     CHART_WINDOW_DAYS, YEAR_SHIFT_DAYS, export_snapshot, load_measures,
     measures_from_export, trailing_comparison, trailing_reading,
@@ -263,6 +265,45 @@ def print_series_summary(measures):
         )
 
 
+# PortWatch errors that mean "unavailable for now", once data.portwatch_query has done
+# its retries. The build then falls back to the last published PortWatch data, so the
+# rest of the page (the Tonnage watch snapshot) still refreshes. Anything else, such as
+# PortWatch data that fails a check (ValueError), still fails the build.
+PORTWATCH_UNAVAILABLE = (PortWatchRetriesExhausted, requests.RequestException)
+
+
+def warn(title: str, message: str) -> None:
+    """Print a warning; on GitHub Actions also as an annotation on the run's page, and
+    set the build step's `portwatch` output to "reused" for the commit message."""
+    print(f"Warning: {title}. {message}", flush=True)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        one_line = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::warning title={title}::{one_line}", flush=True)
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as outputs:
+                outputs.write("portwatch=reused\n")
+
+
+def portwatch_measures(output, reuse_data=False):
+    """The PortWatch series: downloaded, or with --reuse-data (or when PortWatch is
+    unavailable and an earlier build exists) read back from OUTPUT/data.json unchanged."""
+    previous_path = Path(output) / "data.json"
+    if not reuse_data:
+        try:
+            return load_measures()
+        except PORTWATCH_UNAVAILABLE as error:
+            if not previous_path.exists():
+                raise
+            warn(
+                "PortWatch unavailable",
+                f"{error} Rebuilt with the PortWatch data from the last build, unchanged; "
+                "the rest of the page is refreshed. A later run will fetch PortWatch again.",
+            )
+    previous = json.loads(previous_path.read_text(encoding="utf-8"))
+    print("Reusing PortWatch data from the last build (no PortWatch requests).", flush=True)
+    return measures_from_export(previous)
+
+
 def build(output=ROOT / "site", site_url=None, reuse_data=False):
     site_url = site_url or SITE_URL
     if site_url:
@@ -271,13 +312,7 @@ def build(output=ROOT / "site", site_url=None, reuse_data=False):
             raise ValueError("--site-url must be a complete http(s) public website URL.")
         site_url = site_url.rstrip("/") + "/"
     market_view = load_market_view()
-    if reuse_data:
-        # PortWatch unavailable: rebuild from the last published data, unchanged.
-        previous = json.loads((Path(output) / "data.json").read_text(encoding="utf-8"))
-        measures = measures_from_export(previous)
-        print("Reusing PortWatch data from the last build (no PortWatch requests).", flush=True)
-    else:
-        measures = load_measures()
+    measures = portwatch_measures(output, reuse_data)
     tonnage = tonnage_site.load_snapshot()
     print_series_summary(measures)
     generated_at = datetime.now(timezone.utc).replace(microsecond=0)
