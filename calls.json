@@ -24,7 +24,12 @@
         {"label": "Atlantic", "text": "North Atlantic resilience, softer South Atlantic enquiry."}
       ],
       "unscorable_reason": null,
-      "outcome": null
+      "outcome": {
+        "date": "2026-12-22",
+        "value": 5410,
+        "source": "Trading Economics, \"Baltic Dry Index at Near 2-Week High\"",
+        "url": "https://tradingeconomics.com/commodity/baltic/news/611846"
+      }
     }
   ]
 }
