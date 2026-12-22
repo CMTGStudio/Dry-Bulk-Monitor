@@ -10,6 +10,10 @@ FOOTER = (
     "estimates from ship tracking. Read them for direction and timing more than "
     "exact size."
 )
+RELEASE_NOTE = (
+    "PortWatch updates on Tuesdays. Port data runs about four days behind the "
+    "release, route data about two."
+)
 IRON_CAPTION = (
     "All dry bulk out of these ports, mostly iron ore. Brazil to China is about "
     "three times the haul from the Pilbara, so a Brazilian cargo ties up a Cape "

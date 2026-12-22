@@ -21,7 +21,7 @@ import dbm_style as ui
 from charts import trailing_comparison_chart
 from content import (
     CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION,
-    ROUTES_CAPTION,
+    RELEASE_NOTE, ROUTES_CAPTION,
 )
 from data import PORTS, PortWatchRetriesExhausted
 from site_data import (
@@ -113,6 +113,11 @@ def iron_dates(measures):
     return f"Pilbara to {short_date(pilbara)}, Brazil to {short_date(brazil)}"
 
 
+def ports_line(ports):
+    """Say which ports a series covers: "Exports from A, B and C"."""
+    return f"Exports from {', '.join(ports[:-1])} and {ports[-1]}"
+
+
 def sections_metadata(measures):
     # Choose the finding's subject; unavailable comparisons must not outrank real values.
     route_changes = {key: trailing_reading(measures[key])[1] for key in ["cape", "suez", "panama"]}
@@ -159,6 +164,7 @@ def page_body(measures, snapshot, generated_at):
     parts.append(ui.glance_html([
         card(measures[entry["key"]], entry["label"]) for entry in snapshot["at_a_glance"]
     ], subtitle="Rolling 28 days, weekly rate"))
+    parts.append(ui.caption_html(RELEASE_NOTE))
     parts.append(section(snapshot["sections"][0]))
     iron = []
     for key in ["pilbara", "brazil"]:
@@ -166,7 +172,7 @@ def page_body(measures, snapshot, generated_at):
         ports = [name for name, region in PORTS.values() if region == item.label]
         iron.append(
             "<div>" + ui.cards_html([card(item)]) + chart(item)
-            + ui.caption_html(" · ".join(ports)) + history_note(item) + "</div>"
+            + ui.caption_html(ports_line(ports)) + history_note(item) + "</div>"
         )
     parts.append('<div class="dbm-grid dbm-two">' + "".join(iron) + "</div>")
     parts.append(ui.caption_html(IRON_CAPTION))

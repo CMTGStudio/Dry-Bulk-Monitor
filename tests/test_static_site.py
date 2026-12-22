@@ -324,6 +324,17 @@ class StaticSiteTests(unittest.TestCase):
         measures["brazil"] = replace(measures["brazil"], daily_data_to=pd.Timestamp("2026-12-17"))
         self.assertIn("Pilbara to 18 Dec 2026, Brazil to 17 Dec 2026", sections_metadata(measures)[0]["dek"])
 
+    def test_iron_ore_captions_say_what_the_ports_are(self):
+        for line in ("Exports from Port Hedland, Dampier and Port Walcott",
+                     "Exports from Tubarao, Itaqui and Itaguai"):
+            self.assertEqual(self.html.count(line), 1)
+
+    def test_release_note_sits_between_the_glance_cards_and_the_first_section(self):
+        note = "PortWatch updates on Tuesdays. Port data runs about four days behind the release, route data about two."
+        self.assertEqual(self.html.count(note), 1)
+        self.assertLess(self.html.index("At a glance"), self.html.index(note))
+        self.assertLess(self.html.index(note), self.html.index('id="iron-ore"'))
+
     def test_page_copy_has_no_em_dashes_or_removed_claims(self):
         self.assertNotIn("\u2014", self.html)
         for claim in ("10-15%", "customs", "support rates", "healthier demand",
