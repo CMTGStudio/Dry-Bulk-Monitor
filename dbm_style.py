@@ -20,9 +20,7 @@ BRAND = {
     "name": "Dry Cargo Ledger",
     "tagline": "Dry bulk shipping, on the record.",
     "standfirst": (
-        "Weekly dry bulk market intel: cargo flows out of the "
-        "main load ports, arrivals into China, the routes in between, and what it "
-        "means for freight."
+        "A weekly dry bulk freight view, with the port and route data behind it."
     ),
     "author": "Adam Gormley",
     # Colours (taken from a bulk carrier's hull: black topsides, a pale
@@ -360,7 +358,7 @@ def cards(card_html_list, fill_row=False):
 
 def glance_html(card_html_list, subtitle="4-week averages"):
     return (
-        f'<div class="dbm-eyebrow">This week at a glance · {subtitle}</div>'
+        f'<div class="dbm-eyebrow">At a glance · {subtitle}</div>'
         + cards_html(card_html_list, fill_row=True)
     )
 
@@ -513,11 +511,11 @@ METHOD = (
 
 def footer_html(updated_at=None):
     b = BRAND
-    updated = f'<div class="dbm-updated">Updated {updated_at}</div>' if updated_at else ""
+    updated = f'<div class="dbm-updated">Page refreshed {updated_at}</div>' if updated_at else ""
     return f"""
 <div class="dbm-foot">
 <div class="dbm-lock">{_mark_svg(18)}<span class="dbm-word">{b['name']}</span></div>
-<div>Weekly market intel by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform; live vessel positions from Open Waters AIS</div>
+<div>Weekly market intel by <a class="dbm-author-link" href="https://www.linkedin.com/in/adamgormley" target="_blank" rel="noopener noreferrer">{b['author']}</a> · Data: IMF PortWatch, UN Global Platform; Panama vessel counts from Open Waters AIS</div>
 {updated}
 </div>
 """

@@ -21,7 +21,7 @@ import dbm_style as ui
 from charts import trailing_comparison_chart
 from content import (
     CHAIN, CHINA_CAPTION, COAL_CAPTION, FOOTER, IRON_CAPTION,
-    ROUTE_DEFINITION, ROUTES_CAPTION,
+    ROUTES_CAPTION,
 )
 from data import PORTS, PortWatchRetriesExhausted
 from site_data import (
@@ -34,14 +34,11 @@ import tonnage_site
 
 SITE_URL = "https://drycargoledger.vercel.app"
 ROOT = Path(__file__).resolve().parent
-IRON_DEK = "Pilbara and Brazil · Million tonnes per week · Rolling 28 days, weekly rate"
 STATIC_METHOD = (
-    "Figures are trailing 28-day totals divided by four (a weekly rate), anchored on the "
-    "latest complete day in each dataset. Year-on-year comparisons shift back 364 days to "
-    "keep weekdays aligned. Headlines use the year-on-year move; the \"last 7 days\" line "
-    "compares the latest 7 days with the 7 days before, a noisier figure. "
-    f"{ROUTE_DEFINITION} "
-    "This static snapshot uses IMF PortWatch data."
+    "Weekly rates are the last 28 days' total divided by four, up to the latest complete "
+    "day in each series. Year on year compares the same 28 days shifted back 364 days, so "
+    "weekdays line up. The last 7 days are compared with the 7 days before, which moves "
+    "around more."
 )
 FAVICONS = tuple(
     ROOT / "assets" / "brand" / "favicons" / f"dcl-favicon-{size}.png"
@@ -104,6 +101,18 @@ def history_note(item):
     return ""
 
 
+def short_date(day):
+    return f"{day.day} {day:%b %Y}"
+
+
+def iron_dates(measures):
+    """The iron ore section's data date, or both when Pilbara and Brazil end on different days."""
+    pilbara, brazil = (measures[key].daily_data_to for key in ("pilbara", "brazil"))
+    if pilbara == brazil:
+        return f"Data to {short_date(pilbara)}"
+    return f"Pilbara to {short_date(pilbara)}, Brazil to {short_date(brazil)}"
+
+
 def sections_metadata(measures):
     # Choose the finding's subject; unavailable comparisons must not outrank real values.
     route_changes = {key: trailing_reading(measures[key])[1] for key in ["cape", "suez", "panama"]}
@@ -114,13 +123,14 @@ def sections_metadata(measures):
     route = measures[route_key]
     routes_to = max(measures[k].daily_data_to for k in ("cape", "suez", "panama"))
     specs = [
-        ("iron-ore", "Iron ore", "pilbara", "Pilbara iron ore exports", IRON_DEK),
+        ("iron-ore", "Iron ore", "pilbara", "Pilbara iron ore exports",
+         f"Million tonnes per week · Rolling 28 days, weekly rate · {iron_dates(measures)}"),
         ("coal", "Steelmaking coal", "hay_point", "Hay Point coal exports",
-         f"Hay Point, Queensland, Australia · Rolling 28 days, weekly rate · Data to {measures['hay_point'].daily_data_to:%d %B %Y}"),
+         f"Hay Point, Queensland, Australia · Rolling 28 days, weekly rate · Data to {short_date(measures['hay_point'].daily_data_to)}"),
         ("china", "China imports", "china", "China's dry bulk imports",
-         f"All dry bulk cargoes · Rolling 28 days, weekly rate · Data to {measures['china'].daily_data_to:%d %B %Y}"),
-        ("routes", "Shipping routes", route_key, f"{route.label} dry bulk transits",
-         f"Dry bulk carriers per week · Rolling 28 days, weekly rate · Data to {routes_to:%d %B %Y}"),
+         f"All dry bulk cargoes · Rolling 28 days, weekly rate · Data to {short_date(measures['china'].daily_data_to)}"),
+        ("routes", "Shipping routes", route_key, f"{route.label} bulker transits",
+         f"Bulker transits per week · Rolling 28 days, weekly rate · Data to {short_date(routes_to)}"),
     ]
     result = []
     for number, (anchor, kicker, key, subject, dek) in enumerate(specs, 1):
@@ -160,8 +170,6 @@ def page_body(measures, snapshot, generated_at):
         )
     parts.append('<div class="dbm-grid dbm-two">' + "".join(iron) + "</div>")
     parts.append(ui.caption_html(IRON_CAPTION))
-    iron_to = max(measures["pilbara"].daily_data_to, measures["brazil"].daily_data_to)
-    parts.append(ui.caption_html(f"Data to {iron_to:%d %B %Y}."))
     for index, key, caption in [
         (1, "hay_point", COAL_CAPTION), (2, "china", CHINA_CAPTION),
     ]:
@@ -189,7 +197,7 @@ def page_body(measures, snapshot, generated_at):
         '<details class="dbm-sources"><summary>Sources and method</summary>'
         f"<p>{escape(FOOTER)}</p><p>{escape(STATIC_METHOD)}</p></details>"
     )
-    parts.append(ui.footer_html(generated_at.strftime("%d %b %Y at %H:%M:%S UTC")))
+    parts.append(ui.footer_html(f"{short_date(generated_at)} at {generated_at:%H:%M} UTC"))
     return "\n".join(parts)
 
 
@@ -198,7 +206,7 @@ def render_page(measures, snapshot, generated_at, site_url=None):
     image_url = urljoin(site_url, "og.png")
     title = escape(ui.BRAND["name"], quote=True)
     description = escape(
-        f'{ui.BRAND["tagline"]} Weekly port and route data on the dry bulk market.',
+        f'{ui.BRAND["tagline"]} {ui.BRAND["standfirst"]}',
         quote=True,
     )
     canonical = (
@@ -221,7 +229,7 @@ def render_page(measures, snapshot, generated_at, site_url=None):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/png">
-<meta property="og:image:alt" content="Dry Cargo Ledger — Pilbara iron ore exports, this year and a year earlier">
+<meta property="og:image:alt" content="Dry Cargo Ledger: Pilbara iron ore exports, this year and a year earlier">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{description}">

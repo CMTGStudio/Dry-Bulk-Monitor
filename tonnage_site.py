@@ -121,19 +121,19 @@ def headline(snapshot) -> str:
 
 def dek(snapshot) -> str:
     if snapshot is None:
-        return "Panama Canal approaches · Live AIS"
+        return "Panama Canal approaches"
     taken = _when(snapshot["taken_at_utc"])
     return (
-        f"Panama Canal approaches · Live AIS snapshot, {taken.day} {taken:%b %Y} at "
-        f"{taken:%H:%M} UTC · {snapshot['listened_minutes']:g}-minute listen"
+        f"Panama Canal approaches · Snapshot taken {taken.day} {taken:%b %Y} at "
+        f"{taken:%H:%M} UTC"
     )
 
 
-def _card(label, waiting, heard):
+def _card(label, waiting, seen):
     return (
         f'<div class="dbm-card"><div class="dbm-card-l">{escape(label)}</div>'
         f'<div class="dbm-card-v">{waiting:,}<small>waiting</small></div>'
-        f'<div class="dbm-card-d">{heard:,} <span>heard in all</span></div></div>'
+        f'<div class="dbm-card-d"><span>of</span> {seen:,} <span>seen</span></div></div>'
     )
 
 
@@ -168,7 +168,7 @@ def body_html(snapshot, built_at: datetime) -> str:
     )
     table = (
         '<div class="dbm-table-wrap"><table class="dbm-table">'
-        "<caption>Waiting / all heard, by zone</caption>"
+        "<caption>Waiting / all seen, by zone</caption>"
         "<thead><tr><th>Zone</th><th>Bulk carriers (est.)</th><th>Unclassified</th>"
         "<th>All vessels</th></tr></thead>"
         f"<tbody>{rows}</tbody></table></div>"
@@ -182,15 +182,14 @@ def body_html(snapshot, built_at: datetime) -> str:
             f"{age} old.</div>"
         )
     method = (
-        '<div class="dbm-cap">Vessels heard on coastal AIS receivers during one listen '
-        "over the Panama Canal approaches (8.4N to 9.7N, 80.2W to 79.3W). Pacific side is "
-        "south of 9.0N, Atlantic side from 9.28N, the canal and Gatun Lake in between. "
-        "Waiting means at anchor, or under 0.5 knots and not moored. Bulk carriers "
-        "(estimated) are ships broadcasting an AIS cargo type, 180 to 240m long and up to "
-        "33m wide, so some container and general cargo ships of that size are included. "
-        "Unclassified ships have not yet broadcast the details needed to tell. Ships out of "
-        "receiver range or not transmitting are missed. Counts only: no ship names, "
-        "identities or positions are shown.</div>"
+        '<div class="dbm-cap">Ships picked up by shore-based AIS receivers over '
+        f"{snapshot['listened_minutes']:.0f} minutes on the canal approaches (8.4N to 9.7N, "
+        "80.2W to 79.3W). The Pacific side is south of 9.0N and the Atlantic side starts at "
+        "9.28N, with the canal and Gatun Lake in between. Waiting means at anchor, or under "
+        "0.5 knots and not moored. Bulk carriers (estimated) are cargo ships 180 to 240m long "
+        "and up to 33m wide, so some container and general cargo ships are caught too. "
+        "Unclassified ships haven't sent enough detail to tell. Ships out of range or not "
+        "transmitting are missed. Counts only: no ship names, identities or positions.</div>"
     )
     return cards + table + stale + method
 

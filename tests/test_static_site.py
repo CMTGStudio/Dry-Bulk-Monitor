@@ -81,7 +81,8 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(meta["twitter:card"], "summary_large_image")
         self.assertEqual(
             meta["og:description"],
-            "Dry bulk shipping, on the record. Weekly port and route data on the dry bulk market.",
+            "Dry bulk shipping, on the record. "
+            "A weekly dry bulk freight view, with the port and route data behind it.",
         )
         self.assertEqual(meta["twitter:description"], meta["og:description"])
 
@@ -158,7 +159,7 @@ class StaticSiteTests(unittest.TestCase):
             html = render_page(self.measures, self.snapshot, self.updated)
         self.assertIn('class="dbm-tagline">A replacement brand tagline.', html)
         self.assertIn(
-            'content="A replacement brand tagline. Weekly port and route data on the dry bulk market."',
+            'content="A replacement brand tagline. A weekly dry bulk freight view, with the port and route data behind it."',
             html,
         )
 
@@ -172,7 +173,7 @@ class StaticSiteTests(unittest.TestCase):
             self.assertEqual(link["href"], "https://www.linkedin.com/in/adamgormley")
             self.assertEqual(link["target"], "_blank")
             self.assertIn("noopener", link["rel"])
-        self.assertIn("Updated 04 Dec 2026 at 12:30:00 UTC", self.html)
+        self.assertIn("Page refreshed 4 Dec 2026 at 12:30 UTC", self.html)
         self.assertIn("<details", self.html)
         self.assertIn("Weekly market intel by ", self.html)
         self.assertNotIn("Analysis", self.html)
@@ -257,8 +258,8 @@ class StaticSiteTests(unittest.TestCase):
         # y/y but +23.8% (26 vs 21 transits) used to headline as "up ... on last week".
         self.assertEqual(ui.finding("Hay Point coal exports", -9.3),
                          "Hay Point coal exports are tracking about 9% below a year ago")
-        self.assertEqual(ui.finding("Panama dry bulk transits", -39.3),
-                         "Panama dry bulk transits are tracking about 39% below a year ago")
+        self.assertEqual(ui.finding("Panama bulker transits", -39.3),
+                         "Panama bulker transits are tracking about 39% below a year ago")
         self.assertEqual(ui.finding("Pilbara iron ore exports", 0.4),
                          "Pilbara iron ore exports are level with a year ago")
         self.assertEqual(ui.finding("China's dry bulk imports", float("nan")),
@@ -287,7 +288,7 @@ class StaticSiteTests(unittest.TestCase):
                     weekly = pd.Series(100.0, index=measures[key].weekly.index)
                     measures[key] = replace(measures[key], average=average, weekly=weekly)
                 self.assertTrue(
-                    sections_metadata(measures)[-1]["headline"].startswith(expected + " dry bulk transits"),
+                    sections_metadata(measures)[-1]["headline"].startswith(expected + " bulker transits"),
                 )
 
     def test_trailing_masthead_and_subtitles_drop_week_number_and_incomplete_note(self):
@@ -307,19 +308,27 @@ class StaticSiteTests(unittest.TestCase):
         self.assertNotIn("Four-week averages", self.html)
         self.assertNotIn("4-week averages", self.html)
         self.assertNotIn("Incomplete weeks are excluded", self.html)
-        self.assertIn("Data to 04 December 2026.", self.html)
+        self.assertIn("Data to 4 Dec 2026", self.html)
         self.assertIn("Last 7 days:", self.html)
         self.assertIn("vs previous 7 days)", self.html)
         self.assertIn("Panama bulker transits", self.html)
-        self.assertIn("Dry bulk carriers per week", self.html)
-        self.assertEqual(
-            self.html.count(
-                "Dry bulk carriers passing each route per week, all sizes (Handysize to Capesize), "
-                "laden and in ballast. Containerships, tankers and other vessels are excluded. "
-                "Capesizes cannot fit through Panama."
-            ),
-            2,
-        )
+        self.assertIn("Bulker transits per week", self.html)
+        self.assertEqual(self.html.count(
+            "Bulkers of all sizes, laden and in ballast. Capesizes can't transit Panama fully laden."
+        ), 1)
+
+    def test_iron_ore_shows_both_dates_when_pilbara_and_brazil_differ(self):
+        # 22 Dec 2026: Pilbara ran to 18 Dec, Brazil only to 17 Dec.
+        measures = dict(self.measures)
+        measures["pilbara"] = replace(measures["pilbara"], daily_data_to=pd.Timestamp("2026-12-18"))
+        measures["brazil"] = replace(measures["brazil"], daily_data_to=pd.Timestamp("2026-12-17"))
+        self.assertIn("Pilbara to 18 Dec 2026, Brazil to 17 Dec 2026", sections_metadata(measures)[0]["dek"])
+
+    def test_page_copy_has_no_em_dashes_or_removed_claims(self):
+        self.assertNotIn("\u2014", self.html)
+        for claim in ("10-15%", "customs", "support rates", "healthier demand",
+                      "cannot fit through Panama", "vessel positions", "Live AIS", "This week at a glance"):
+            self.assertNotIn(claim, self.html)
 
 
 if __name__ == "__main__":

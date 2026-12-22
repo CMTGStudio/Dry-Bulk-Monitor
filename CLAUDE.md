@@ -52,7 +52,7 @@ Caveats to keep on the site and in notes:
 - Verify any number before it goes in a note or on the site: recompute it straight from the PortWatch API and compare.
 - Git: always `git pull --no-rebase -X ours origin main` before pushing, because the bot commits `site/` three times a day. `site/` is generated, so conflicts there are resolved by rebuilding. Never force push, never `git reset --hard`.
 - Secrets: the Open Waters AIS token lives in `.env` as `AIS_TOKEN` (gitignored). Never write it into code or commit it. The repo is public.
-- Writing style for anything published: plain, tight, no em dashes.
+- Writing style for anything published: plain, tight, no em dashes. It must read as written by a broker, not generated: no scene-setting fragments ("Where the voyages end."), no "X, not Y" closers, no general lessons ("tends to support rates"), nothing said twice. A caption says what the series covers and at most one useful fact.
 
 ## Weekly routine
 
@@ -77,7 +77,7 @@ Keep the existing design identity and everything that works. Work through the pr
 - Glance cards: big number plus the year-on-year line; the last-7-days line small and grey, or desktop only (it wraps over three lines in half-width cards).
 - Sections: drop the stat card that repeats the glance number; a labelled line above each chart naming the ports ("Exports from Port Hedland, Dampier and Port Walcott", "Tubarao, Itaqui and Itaguai (Brazil)"); shorter charts (about 240px on mobile); captions cut to one or two sentences. "Axis does not start at zero" and "Rolling 28 days, weekly rate" said once, in plain words, near the top.
 - Shipping routes: Panama full size; Cape of Good Hope and Suez compact.
-- Tonnage watch: one headline number with the Pacific and Atlantic split; zone table and definitions in a collapsed "How this is counted" box. Plain subtitle instead of "Live AIS snapshot ... 10-minute listen" (it is an hourly snapshot, not live). Later: a vs 7-day average line from the tonnage-data history.
+- Tonnage watch: one headline number with the Pacific and Atlantic split; zone table and definitions in a collapsed "How this is counted" box. (The plain subtitle was done 22 Dec 2026. Don't write "updated hourly": the page only picks up a snapshot when it rebuilds.) Later: a vs 7-day average line from the tonnage-data history.
 - Plain masthead dates ("Port data to 11 Dec, route data to 13 Dec").
 - Load Plotly once: `build_site.py` embeds it with `include_plotlyjs="cdn"` on every chart, so the page loads it 7 times.
 - Check the result at iPhone width in the browser before pushing.
@@ -93,7 +93,7 @@ Keep the existing design identity and everything that works. Work through the pr
 - Preserve Tonnage Watch and all working functionality.
 - Tonnage Watch: Open Waters' terms confirmed 14 Dec 2026, and the section is on the site (counts and timestamps only).
 
-Audit findings (14 Dec 2026, from the code and the live page; none fixed yet). The numbers were not recomputed from the API because PortWatch was rate-limited; do that once the Priority 2 cache exists, which also lets the page be rebuilt and checked without calling PortWatch.
+Audit findings (14 Dec 2026, from the code and the live page). Fixed 21 to 22 Dec 2026: the headlines, and the page copy (unsupported claims and the 10-15% range removed, port series described as all dry bulk, both iron ore dates shown when they differ, the footer time labelled "Page refreshed"). Still open: `context_figures` in data.json, the data.json date names, the masthead showing the latest port date only, and the methodology page. The numbers were not recomputed from the API because PortWatch was rate-limited; do that once the Priority 2 cache exists, which also lets the page be rebuilt and checked without calling PortWatch.
 - Dates:
   - Iron ore section says "Data to 04 December" (max of Pilbara and Brazil), but Brazil ends 3 Dec. Show each series' own date.
   - Masthead "Ports to 4 Dec" is the latest of the port series; Hay Point and Brazil end 3 Dec.

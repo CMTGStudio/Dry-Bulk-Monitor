@@ -104,7 +104,8 @@ class SectionTests(unittest.TestCase):
         section = html[html.index('id="tonnage-watch"'):html.index('<details class="dbm-sources"')]
         self.assertIn("16 bulk carriers (estimated) waiting at the Panama Canal", section)
         self.assertIn("14 Dec 2026 at 17:44 UTC", section)
-        self.assertIn("10.1-minute listen", section)
+        self.assertIn("receivers over 10 minutes", section)
+        self.assertNotIn("Live AIS", section)
         self.assertIn("5 <span>/ 5</span>", section)        # Pacific bulk carriers
         self.assertIn("112 <span>/ 153</span>", section)    # total unclassified
         # The credit line is the last thing in the section, right before Sources and method.
@@ -118,7 +119,7 @@ class SectionTests(unittest.TestCase):
         html = self.page(ts.sanitise(SNAPSHOT))
         self.assertIn('href="#tonnage-watch"', html)
         self.assertIn(
-            "Data: IMF PortWatch, UN Global Platform; live vessel positions from Open Waters AIS", html,
+            "Data: IMF PortWatch, UN Global Platform; Panama vessel counts from Open Waters AIS", html,
         )
 
     def test_missing_snapshot_still_shows_section_and_credit(self):
