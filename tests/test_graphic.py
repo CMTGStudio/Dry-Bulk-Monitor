@@ -85,6 +85,12 @@ class ChartWindowTests(unittest.TestCase):
         self.assertEqual(len(window), 12)
         self.assertIsNone(window[5].value)
 
+    def test_lone_close_before_a_gap_is_not_charted(self):
+        rows = self.rows([1, None] + [2] * 13 + [None] + [3] * 4)
+        window = gd.chart_window(rows, rows[-1].day)
+        self.assertEqual(len(window), 18)
+        self.assertEqual(sum(row.value is None for row in window), 1)
+
     def test_window_ends_on_the_baseline_even_with_later_closes(self):
         rows = self.rows([1, 2, 3, 4])
         self.assertEqual(gd.chart_window(rows, rows[2].day)[-1], rows[2])
@@ -109,14 +115,20 @@ class FormatTests(unittest.TestCase):
 
 class EditionTests(unittest.TestCase):
     def test_week_51_edition_from_the_repo_files(self):
-        data = gd.edition(1)
+        # The live market_view.json moves on each week, so pin Week 51's here.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        view = Path(folder.name) / "market_view.json"
+        view.write_text(json.dumps({"week_of": "2026-12-14", "rates": [
+            {"label": "Baltic Capesize Index", "value": 5078, "unit": "pts", "change_pct": None}]}))
+        data = gd.edition(1, market_view_path=view)
         self.assertEqual((data["year"], data["week"]), (2026, 51))
         self.assertEqual((data["steady_low"], data["steady_high"]), (4825, 5331))
         self.assertIsNone(data["previous"])
         self.assertIsNone(data["warning"])
         html = mg.build_html(data)
         for text in ("Steady, downside bias.", "Low conviction", "15–22 December 2026", "5,078",
-                     "4,825–5,331", "22 Dec", "drycargoledger.vercel.app"):
+                     "4,825–5,331", "22 Dec", "drycargoledger.com"):
             self.assertIn(text, html)
         self.assertNotIn("Last call", html)
         self.assertNotIn("Gormley", html)

@@ -1,5 +1,5 @@
 {
-  "closes_source": "Baltic Exchange, as reported by Trading Economics",
+  "closes_source": "Baltic Exchange, via Trading Economics and Baird Maritime",
   "calls": [
     {
       "id": 1,
@@ -30,6 +30,32 @@
         "source": "Trading Economics, \"Baltic Dry Index at Near 2-Week High\"",
         "url": "https://tradingeconomics.com/commodity/baltic/news/611846"
       }
+    },
+    {
+      "id": 2,
+      "published": "2026-12-23",
+      "vessel_class": "Capesize",
+      "benchmark": "Baltic Capesize Index",
+      "benchmark_short": "BCI",
+      "direction": "Softer",
+      "bias": null,
+      "conviction": "low",
+      "neutral_band_pct": 5,
+      "horizon_trading_days": 5,
+      "baseline": {
+        "date": "2026-12-22",
+        "value": 5410,
+        "source": "Trading Economics, \"Baltic Dry Index at Near 2-Week High\"",
+        "url": "https://tradingeconomics.com/commodity/baltic/news/611846"
+      },
+      "scored_on": "2027-01-06",
+      "drivers": [
+        {"label": "Demand", "text": "Much of the miners' early January demand looks covered."},
+        {"label": "Cargo", "text": "Pilbara exports, China dry bulk imports down y/y (PortWatch)."},
+        {"label": "Against", "text": "WA miners still active, South Atlantic tonnage tight."}
+      ],
+      "unscorable_reason": null,
+      "outcome": null
     }
   ]
 }

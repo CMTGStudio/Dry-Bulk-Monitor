@@ -35,12 +35,14 @@ else:
 
 TEMPLATE = HERE / "template.html"
 EXPORTS = HERE / "exports"
-SITE = "drycargoledger.vercel.app"
+SITE = "drycargoledger.com"
 WIDTH, HEIGHT = 1080, 1350
 CHART_W = 936
 # The chart takes what the other sections leave: full height for two drivers,
 # less for a third driver, a previous-call line or a gap note.
 CHART_H, CHART_H_PER_EXTRA_DRIVER, CHART_H_PREVIOUS, CHART_H_NOTE = 318, 44, 40, 26
+# Three drivers that each fit on one line give some of that height back.
+CHART_H_SHORT_DRIVERS, ONE_LINE_DRIVER = 56, 62
 CHROME_CANDIDATES = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
@@ -81,11 +83,14 @@ def chart_svg(window, call, low, high, height=CHART_H):
         parts.append(f'<text x="{left - 14}" y="{y(tick):.1f}" text-anchor="end" dominant-baseline="central" '
                      f'font-size="22" fill="{b["muted"]}">{gd.points(tick)}</text>')
 
+    # Paper under the zone first, so no gridline runs through its label.
     # The call zone over the scoring window: where the BCI must close for the
     # call to be right. Steady is the band; Firmer above it; Softer below it.
     last = len(window) - 1
     zone_top, zone_bottom = {"Steady": (high, low), "Firmer": (y_max, high), "Softer": (low, y_min)}[call["direction"]]
     zx, zw = x(last), x(slots - 1) - x(last)
+    parts.append(f'<rect x="{zx:.1f}" y="{y(zone_top):.1f}" width="{zw:.1f}" '
+                 f'height="{y(zone_bottom) - y(zone_top):.1f}" fill="{b["paper"]}"/>')
     parts.append(f'<rect x="{zx:.1f}" y="{y(zone_top):.1f}" width="{zw:.1f}" '
                  f'height="{y(zone_bottom) - y(zone_top):.1f}" fill="{b["ink"]}" fill-opacity="0.07"/>')
     for level in {"Steady": (low, high), "Firmer": (high,), "Softer": (low,)}[call["direction"]]:
@@ -117,7 +122,8 @@ def chart_svg(window, call, low, high, height=CHART_H):
     parts.append(f'<circle cx="{x(last):.1f}" cy="{y(base):.1f}" r="9" fill="{b["ore"]}" '
                  f'stroke="{b["paper"]}" stroke-width="3"/>')
     parts.append(f'<text x="{x(last) + 18:.1f}" y="{y(base):.1f}" dominant-baseline="central" font-size="26" '
-                 f'font-weight="700" fill="{b["ore"]}">{gd.points(base)}</text>')
+                 f'font-weight="700" fill="{b["ore"]}" stroke="{b["paper"]}" stroke-width="8" '
+                 f'stroke-linejoin="round" paint-order="stroke">{gd.points(base)}</text>')
 
     # Dates: the baseline and every fifth session before it, plus the scoring day.
     axis_y = height - 14
@@ -172,7 +178,7 @@ def build_html(data):
     note = ""
     if gaps:
         days = ", ".join(gd.day_month(day) for day in gaps)
-        note = f'<div class="chart-note">No verified close for {days}: the line is left broken.</div>'
+        note = f'<div class="chart-note">No verified close for {days}, so the line breaks there.</div>'
     range_value, range_label = {
         "Steady": (f"{gd.points(low)}–{gd.points(high)}", "Steady range"),
         "Firmer": (f"Above {gd.points(high)}", "Firmer if"),
@@ -185,7 +191,8 @@ def build_html(data):
     )
     longest = max(len(d["text"]) for d in call["drivers"])
     chart_height = (CHART_H - CHART_H_PER_EXTRA_DRIVER * max(0, len(call["drivers"]) - 2)
-                    - (CHART_H_PREVIOUS if data["previous"] else 0) - (CHART_H_NOTE if gaps else 0))
+                    - (CHART_H_PREVIOUS if data["previous"] else 0) - (CHART_H_NOTE if gaps else 0)
+                    + (CHART_H_SHORT_DRIVERS if len(call["drivers"]) == 3 and longest <= ONE_LINE_DRIVER else 0))
     fields = {
         "title": f"{b['name']}, Week {data['week']} {data['year']}",
         "fonts_url": ui._FONTS_URL,
@@ -214,7 +221,7 @@ def build_html(data):
         "chart": chart_svg(window, call, low, high, chart_height),
         "chart_note": note,
         "drivers": drivers,
-        "driver_size": "31px" if longest <= 60 else "27px",
+        "driver_size": "31px" if longest <= 60 and len(call["drivers"]) < 3 else "27px",
         "previous": previous_html(data["previous"]),
         "site": SITE,
         "source": escape(f"Source: {data['closes_source']}."),

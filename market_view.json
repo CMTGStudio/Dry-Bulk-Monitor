@@ -1,13 +1,13 @@
 {
-  "week_of": "2026-12-14",
+  "week_of": "2026-12-21",
   "view": [
-    "Capes: steady, with a downside bias. The Pacific eased as ballasters rebuilt and C5 slipped to around $14.50. In the South Atlantic, January demand has moved to second-half dates.",
-    "The BCI has barely moved since last Thursday's 4.3% drop. Longer Port Hedland waits and long-haul Guinean bauxite could help limit the tonnage build.",
-    "Panama: bulker transits are up on the week but still well below last year. One week isn't a recovery."
+    "Capes: Softer into the new year, low conviction. Much of the miners' early January demand looks covered, and fewer fresh cargoes over the holidays would leave rates exposed. Scored on the 6 January BCI close: below 5,140 is Softer.",
+    "Against the call: rates are rising, the miners are still active and South Atlantic tonnage is tight. C5 above $16, or miners booking second-half January cargoes before Christmas, would point to Firmer.",
+    "Physical picture: Pilbara exports and China's dry bulk imports are both below last year, and iron ore stocks at Chinese ports are at a 2026 high (SMM). That doesn't point to urgent demand."
   ],
   "rates": [
-    {"label": "Baltic Dry Index", "value": 3223, "unit": "pts", "change_pct": null},
-    {"label": "Baltic Capesize Index", "value": 5078, "unit": "pts", "change_pct": null}
+    {"label": "Baltic Dry Index", "value": 3277, "unit": "pts", "change_pct": null},
+    {"label": "Baltic Capesize Index", "value": 5410, "unit": "pts", "change_pct": null}
   ],
-  "rates_source": "Closes of Tue 15 Dec 2026. Baltic Exchange, as reported by Trading Economics."
+  "rates_source": "Closes of Tue 22 Dec 2026. Baltic Exchange, as reported by Trading Economics."
 }

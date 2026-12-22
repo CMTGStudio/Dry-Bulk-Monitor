@@ -17,7 +17,7 @@ date,bci_close,stated_change_pct,source_url,note
 2026-12-11,5072,-0.9,https://tradingeconomics.com/commodity/baltic/news/609203,
 2026-12-14,5082,0.2,https://tradingeconomics.com/commodity/baltic/news/609509,
 2026-12-15,5078,-0.1,https://tradingeconomics.com/commodity/baltic/news/609854,
-2026-12-16,,,https://tradingeconomics.com/commodity/baltic/news/610269,"The story's Capesize line (up 0.2% to 5,082) repeats the 14 Dec figures and conflicts with the 15 Dec close (5,078) and the 17 Dec story's -0.4% to 5,012, so no close is recorded"
+2026-12-16,5033,-0.9,https://www.bairdmaritime.com/shipping/dry-cargo/bulkers/all-vessel-segments-weaken-as-baltic-dry-bulk-index-slips-to-two-week-low,"From Baird Maritime (down 45 points), which ties to the 15 and 17 Dec closes. The Trading Economics story (news/610269) repeats the 14 Dec Capesize figures, so it is not used"
 2026-12-17,5012,-0.4,https://tradingeconomics.com/commodity/baltic/news/610726,
 2026-12-18,5045,0.7,https://tradingeconomics.com/commodity/baltic/news/611110,
 2026-12-21,5298,5.0,https://tradingeconomics.com/commodity/baltic/news/611485,

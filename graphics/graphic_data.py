@@ -196,6 +196,9 @@ def chart_window(closes, end, max_sessions=CHART_MAX_SESSIONS, min_sessions=CHAR
     gaps = [i for i, row in enumerate(window) if row.value is None]
     if gaps and len(window) - gaps[-1] - 1 >= min_sessions:
         window = window[gaps[-1] + 1:]
+    elif len(window) > min_sessions + 2 and window[1].value is None:
+        # A lone close before a gap would show as a stray dot: start after it.
+        window = window[2:]
     return window
 
 
@@ -209,7 +212,7 @@ def y_scale(values, min_span_pct=15, pad_pct=8):
     lo -= span * pad_pct / 100
     hi += span * pad_pct / 100
     for step in (10, 25, 50, 100, 250, 500, 1000, 2500, 5000):
-        if (hi - lo) / step <= 6:
+        if (hi - lo) / step <= 4:
             break
     bottom = math.floor(lo / step) * step
     top = math.ceil(hi / step) * step

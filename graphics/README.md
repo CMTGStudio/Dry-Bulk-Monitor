@@ -27,7 +27,9 @@ the export stops and writes nothing.
    `bci_close`, `stated_change_pct` (the day's % change the story states) and
    `source_url` (the dated Trading Economics story,
    `https://tradingeconomics.com/commodity/baltic/news/<id>`). If a story gives
-   no Capesize close, add the date with the close left blank and a `note`.
+   no usable Capesize close, look for that day's Baird Maritime report: use it
+   if its point change ties to the closes either side, and say so in `note`.
+   Otherwise add the date with the close left blank and a `note`.
    Never estimate a close. The script recomputes every daily change and stops
    if it disagrees with the stated one by more than 0.1 points, which catches
    typos.
@@ -57,7 +59,7 @@ the export stops and writes nothing.
 | Benchmark close and date | the call's `baseline`, checked against `bci_closes.csv` and `market_view.json` |
 | Steady range (or the Firmer/Softer threshold) | computed from the baseline and `neutral_band_pct` (±5%, inclusive) |
 | Assessment date | the call's `scored_on` |
-| Chart | `bci_closes.csv`: up to 20 sessions ending on the baseline. If one has no verified close, the window starts after it when 10 or more sessions remain; otherwise the line is left broken and a note says so. Never interpolated. The axis always spans at least 15% of the index level, so small moves aren't magnified. |
+| Chart | `bci_closes.csv`: up to 20 sessions ending on the baseline. If one has no verified close, the window starts after it when 10 or more sessions remain; otherwise the line is left broken and a note says so. Never interpolated. A lone close just before a gap at the start is left off, so it doesn't show as a stray dot. The axis always spans at least 15% of the index level, so small moves aren't magnified. |
 | Previous call result | the call before it in `calls.json`; absent for Call 1 |
 | Source line | `closes_source` in `calls.json` |
 
