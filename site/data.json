@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-23T13:49:33Z",
+  "updated_at_utc": "2026-12-23T19:56:19Z",
   "dates": {
     "ports_week_ending": "2026-12-18",
     "routes_week_ending": "2026-12-20"
@@ -69554,11 +69554,51 @@
       "anchor": "tonnage-watch",
       "number": 5,
       "kicker": "Tonnage watch",
-      "headline": "Panama bulker queue",
-      "dek": "Panama Canal approaches"
+      "headline": "22 bulk carriers (estimated) waiting at the Panama Canal",
+      "dek": "Panama Canal approaches · Snapshot taken 23 Dec 2026 at 19:11 UTC"
     }
   ],
-  "tonnage_watch": null,
+  "tonnage_watch": {
+    "taken_at_utc": "2026-12-23T19:11:33Z",
+    "listened_minutes": 10.0,
+    "bulker_rule_version": 1,
+    "totals": {
+      "vessels": 377,
+      "vessels_waiting": 278,
+      "bulk_carriers_estimated": 35,
+      "bulk_carriers_estimated_waiting": 22,
+      "unclassified": 22,
+      "unclassified_waiting": 8
+    },
+    "by_zone": {
+      "pacific": {
+        "vessels": 127,
+        "vessels_waiting": 98,
+        "bulk_carriers_estimated": 14,
+        "bulk_carriers_estimated_waiting": 10,
+        "unclassified": 9,
+        "unclassified_waiting": 2
+      },
+      "canal": {
+        "vessels": 77,
+        "vessels_waiting": 51,
+        "bulk_carriers_estimated": 2,
+        "bulk_carriers_estimated_waiting": 1,
+        "unclassified": 1,
+        "unclassified_waiting": 0
+      },
+      "atlantic": {
+        "vessels": 173,
+        "vessels_waiting": 129,
+        "bulk_carriers_estimated": 19,
+        "bulk_carriers_estimated_waiting": 11,
+        "unclassified": 12,
+        "unclassified_waiting": 6
+      }
+    },
+    "source": "https://openwaters.io/ais/",
+    "credit": "Contains information from the Open Waters AIS volunteer database. Data: AISHub contributors."
+  },
   "context_figures": {
     "china_customs_comparison_month": "2026-10",
     "portwatch_china_dry_bulk_year_on_year_pct_approx": -9,
