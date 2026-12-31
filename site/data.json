@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-31T14:32:47Z",
+  "updated_at_utc": "2026-12-31T20:55:31Z",
   "dates": {
     "ports_week_ending": "2026-12-25",
     "routes_week_ending": "2026-12-27"
@@ -70104,46 +70104,46 @@
       "anchor": "tonnage-watch",
       "number": 5,
       "kicker": "Tonnage watch",
-      "headline": "26 bulk carriers (estimated) waiting at the Panama Canal",
-      "dek": "Panama Canal approaches · Snapshot taken 31 Dec 2026 at 14:11 UTC"
+      "headline": "30 bulk carriers (estimated) waiting at the Panama Canal",
+      "dek": "Panama Canal approaches · Snapshot taken 31 Dec 2026 at 20:11 UTC"
     }
   ],
   "tonnage_watch": {
-    "taken_at_utc": "2026-12-31T14:11:48Z",
-    "listened_minutes": 10.1,
+    "taken_at_utc": "2026-12-31T20:11:23Z",
+    "listened_minutes": 10.0,
     "bulker_rule_version": 1,
     "totals": {
-      "vessels": 359,
-      "vessels_waiting": 264,
-      "bulk_carriers_estimated": 34,
-      "bulk_carriers_estimated_waiting": 26,
-      "unclassified": 37,
-      "unclassified_waiting": 21
+      "vessels": 365,
+      "vessels_waiting": 262,
+      "bulk_carriers_estimated": 39,
+      "bulk_carriers_estimated_waiting": 30,
+      "unclassified": 31,
+      "unclassified_waiting": 17
     },
     "by_zone": {
       "pacific": {
-        "vessels": 106,
-        "vessels_waiting": 84,
-        "bulk_carriers_estimated": 13,
+        "vessels": 126,
+        "vessels_waiting": 88,
+        "bulk_carriers_estimated": 15,
         "bulk_carriers_estimated_waiting": 11,
-        "unclassified": 7,
-        "unclassified_waiting": 2
+        "unclassified": 11,
+        "unclassified_waiting": 4
       },
       "canal": {
-        "vessels": 92,
-        "vessels_waiting": 55,
-        "bulk_carriers_estimated": 4,
-        "bulk_carriers_estimated_waiting": 3,
-        "unclassified": 6,
-        "unclassified_waiting": 2
+        "vessels": 69,
+        "vessels_waiting": 44,
+        "bulk_carriers_estimated": 2,
+        "bulk_carriers_estimated_waiting": 2,
+        "unclassified": 1,
+        "unclassified_waiting": 1
       },
       "atlantic": {
-        "vessels": 161,
-        "vessels_waiting": 125,
-        "bulk_carriers_estimated": 17,
-        "bulk_carriers_estimated_waiting": 12,
-        "unclassified": 24,
-        "unclassified_waiting": 17
+        "vessels": 170,
+        "vessels_waiting": 130,
+        "bulk_carriers_estimated": 22,
+        "bulk_carriers_estimated_waiting": 17,
+        "unclassified": 19,
+        "unclassified_waiting": 12
       }
     },
     "source": "https://openwaters.io/ais/",
